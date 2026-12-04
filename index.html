@@ -1,0 +1,47 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>VICE GROVE 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b14;color:white;font-family:Arial;touch-action:none}canvas{width:100%;height:100%;display:block}
+#brand{position:fixed;top:14px;left:14px;color:#ff365e;font-weight:900;letter-spacing:2px;text-shadow:0 0 12px #ff174d;pointer-events:none}
+#speed{position:fixed;top:12px;right:12px;background:#101827dd;border:1px solid #ff365e;border-radius:12px;padding:9px 13px;font-weight:bold;pointer-events:none}
+#controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;padding:0 18px;align-items:end}
+.pad{display:flex;gap:10px}.right{flex-direction:column;align-items:center}
+button{width:64px;height:64px;border-radius:18px;border:1px solid #ffffff77;background:#111b2ddd;color:white;font-size:24px;font-weight:bold;touch-action:none}
+button:active{background:#ff315c}#gas{width:76px;height:76px;border-radius:50%;background:#13a878dd}#brake{height:58px;background:#d9384ddd;font-size:14px}
+</style></head><body>
+<div id="brand">VICE GROVE 3D</div><div id="speed">0 KM/H</div><canvas id="game"></canvas>
+<div id="controls"><div class="pad"><button data-k="left">◀</button><button data-k="right">▶</button></div><div class="pad right"><button id="gas" data-k="gas">▲</button><button id="brake" data-k="brake">BRAKE</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const canvas=document.querySelector('#game'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91b8d0);scene.fog=new THREE.Fog(0x91b8d0,95,260);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+scene.add(new THREE.HemisphereLight(0xc8e5ff,0x293044,2));
+const sun=new THREE.DirectionalLight(0xffe2c1,2);sun.position.set(-45,80,30);sun.castShadow=true;scene.add(sun);
+const material=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.8});
+function box(w,h,d,m,x,y,z,parent=scene){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+box(500,.2,500,material(0x355d49),0,-.2,0);
+const road=material(0x242a35),yellow=material(0xf4d56b);
+for(let i=-5;i<=5;i++){let p=i*28;box(10,.12,300,road,p,0,0);box(300,.12,10,road,0,.01,p);for(let n=-5;n<=5;n++){box(.15,.025,4,yellow,p,.08,n*26);box(4,.025,.15,yellow,n*26,.08,p)}}
+const colors=[0x566a83,0x7d6574,0x526d70,0x9a795d,0x46536c,0x777e8d].map(material);
+for(let x=-5;x<5;x++)for(let z=-5;z<5;z++){if(Math.abs(x)<=1&&Math.abs(z)<=1)continue;for(let k=0;k<2;k++){let bx=x*28+(k?8:-8),bz=z*28+(k?-8:8),h=10+Math.random()*30;box(8+Math.random()*4,h,8+Math.random()*4,colors[Math.floor(Math.random()*colors.length)],bx,h/2,bz)}}
+const car=new THREE.Group();scene.add(car);const red=material(0xd91f45),black=material(0x171d28),glass=new THREE.MeshStandardMaterial({color:0x8ac9df,metalness:.2,roughness:.2});
+box(2.2,.65,4.1,red,0,.75,0,car);box(1.65,.72,1.95,glass,0,1.38,-.15,car);
+for(let x of [-1.12,1.12])for(let z of [-1.35,1.35]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.28,16),black);w.rotation.z=Math.PI/2;w.position.set(x,.43,z);car.add(w)}
+for(let x of [-.72,.72])box(.38,.18,.08,material(0xfff0b0),x,.82,-2.08,car);
+car.position.set(0,0,8);
+const keys={left:false,right:false,gas:false,brake:false};
+document.querySelectorAll('[data-k]').forEach(b=>{let k=b.dataset.k;const set=v=>e=>{e.preventDefault();keys[k]=v};b.addEventListener('pointerdown',set(true));b.addEventListener('pointerup',set(false));b.addEventListener('pointercancel',set(false));b.addEventListener('pointerleave',set(false))});
+addEventListener('keydown',e=>{let m={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake'};if(m[e.key])keys[m[e.key]]=true});
+addEventListener('keyup',e=>{let m={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake'};if(m[e.key])keys[m[e.key]]=false});
+let speed=0,heading=0,last=performance.now();
+function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-last)/1000,.04);last=now;
+if(keys.gas)speed=Math.min(speed+22*dt,38);else speed*=Math.pow(.985,dt*60);if(keys.brake)speed=Math.max(speed-42*dt,-8);
+let steer=(keys.left?1:0)-(keys.right?1:0);heading+=steer*dt*(.9+Math.abs(speed)*.035)*(speed<0?-1:1);
+car.rotation.y=heading;car.position.x+=Math.sin(heading)*speed*dt;car.position.z+=Math.cos(heading)*speed*dt;
+let target=new THREE.Vector3(car.position.x-Math.sin(heading)*8,5.2,car.position.z-Math.cos(heading)*8);camera.position.lerp(target,1-Math.pow(.001,dt));camera.lookAt(car.position.x,1.1,car.position.z+Math.cos(heading)*3);
+document.querySelector('#speed').textContent=Math.round(Math.abs(speed)*3.6)+' KM/H';renderer.render(scene,camera)}
+requestAnimationFrame(frame);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
