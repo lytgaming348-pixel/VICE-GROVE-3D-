@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,12 +17,14 @@ canvas{display:block;width:100%;height:100%}
 #controls{position:fixed;bottom:15px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 14px;pointer-events:none}
 .pad{display:flex;gap:8px;pointer-events:auto}
 .pad.right{flex-direction:column;align-items:center}
-button{width:55px;height:55px;border-radius:15px;background:#111b2d;color:white;border:1px solid #ffffff99;font-size:22px;font-weight:bold;touch-action:none}
+button{width:53px;height:53px;border-radius:15px;background:#111b2d;color:white;border:1px solid #ffffff99;font-size:21px;font-weight:bold;touch-action:none}
 button.active,button:active{background:#ff315c}
-#gas{width:65px;height:65px;border-radius:50%;background:#13a878}
-#brake{height:48px;background:#d9384d;font-size:13px}
+#gas{width:62px;height:62px;border-radius:50%;background:#13a878}
+#brake{height:45px;background:#d9384d;font-size:13px}
+#run{height:40px;background:#2563eb;font-size:12px}
 #action{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:auto;min-width:115px;height:42px;padding:0 15px;background:#ff315c;font-size:12px}
-#err{display:none;position:fixed;top:85px;left:12px;right:12px;background:#450a0a;color:#fff;padding:10px;border-radius:8px;font-size:12px;z-index:10;overflow-wrap:anywhere}
+#jump{position:fixed;right:18px;bottom:155px;width:55px;height:55px;border-radius:50%;background:#8b5cf6;font-size:12px}
+#err{display:none;position:fixed;top:85px;left:12px;right:12px;background:#450a0a;color:white;padding:10px;border-radius:8px;font-size:12px;z-index:10;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -39,9 +42,11 @@ button.active,button:active{background:#ff315c}
  </div>
  <div class="pad right">
   <button id="gas" data-k="forward">▲</button>
+  <button id="run" data-k="run">RUN</button>
   <button id="brake" data-k="back">▼</button>
  </div>
 </div>
+<button id="jump">JUMP</button>
 <button id="action">GET IN CAR</button>
 
 <script type="module">
@@ -54,18 +59,34 @@ try{
 const THREE=await import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js");
 
 const canvas=document.getElementById("game");
-const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:"high-performance"});
+const renderer=new THREE.WebGLRenderer({
+ canvas,antialias:false,powerPreference:"high-performance"
+});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25));
 renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x8fb6cf);
 scene.fog=new THREE.Fog(0x8fb6cf,90,230);
 
-const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,0.1,350);
-scene.add(new THREE.HemisphereLight(0xffffff,0x52634d,2));
-const sun=new THREE.DirectionalLight(0xffedcf,1.5);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,350);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x52634d,1.7));
+
+const sun=new THREE.DirectionalLight(0xffedcf,2.1);
 sun.position.set(-40,70,30);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-100;
+sun.shadow.camera.right=100;
+sun.shadow.camera.top=100;
+sun.shadow.camera.bottom=-100;
+sun.shadow.camera.near=.5;
+sun.shadow.camera.far=180;
+sun.shadow.bias=-.0003;
 scene.add(sun);
 
 const mat=c=>new THREE.MeshLambertMaterial({color:c});
@@ -74,12 +95,38 @@ const basic=c=>new THREE.MeshBasicMaterial({color:c});
 function cube(w,h,d,material,x,y,z,parent=scene){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
  mesh.position.set(x,y,z);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ parent.add(mesh);
+ return mesh;
+}
+
+function sphere(rx,ry,rz,material,x,y,z,parent){
+ const mesh=new THREE.Mesh(
+  new THREE.SphereGeometry(1,12,10),material
+ );
+ mesh.scale.set(rx,ry,rz);
+ mesh.position.set(x,y,z);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ parent.add(mesh);
+ return mesh;
+}
+
+function capsule(radius,length,material,x,y,z,parent){
+ const mesh=new THREE.Mesh(
+  new THREE.CapsuleGeometry(radius,length,4,8),material
+ );
+ mesh.position.set(x,y,z);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
  parent.add(mesh);
  return mesh;
 }
 
 // Ground
-cube(500,.3,500,mat(0x386047),0,-.25,0);
+const ground=cube(500,.3,500,mat(0x386047),0,-.25,0);
+ground.receiveShadow=true;
 
 // Roads
 for(let i=-4;i<=4;i++){
@@ -111,21 +158,28 @@ for(let x=-4;x<=4;x++){
 // Cars
 function makeCar(color,x,z,angle){
  const g=new THREE.Group();
+ const wheels=[];
  cube(2.2,.65,4,mat(color),0,.7,0,g);
  cube(1.7,.7,2,mat(0x8ac5dc),0,1.3,-.15,g);
  cube(2.25,.15,4.1,mat(0x171b22),0,.4,0,g);
+
  for(const wx of [-1.12,1.12]){
   for(const wz of [-1.3,1.3]){
-   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,.25,12),mat(0x151515));
+   const wheel=new THREE.Mesh(
+    new THREE.CylinderGeometry(.4,.4,.25,12),
+    mat(0x151515)
+   );
    wheel.rotation.z=Math.PI/2;
    wheel.position.set(wx,.42,wz);
+   wheel.castShadow=true;
    g.add(wheel);
+   wheels.push(wheel);
   }
  }
  g.position.set(x,0,z);
  g.rotation.y=angle;
  scene.add(g);
- return {mesh:g,heading:angle,speed:0,vx:0,vz:0};
+ return {mesh:g,heading:angle,speed:0,vx:0,vz:0,wheels};
 }
 const cars=[
  makeCar(0xd91f45,0,8,0),
@@ -135,20 +189,66 @@ const cars=[
  makeCar(0xa855f7,-14,-28,Math.PI)
 ];
 
-// Player
+// CJ-inspired character
 const player=new THREE.Group();
 scene.add(player);
-cube(.7,.85,.4,mat(0xf4f4f4),0,1.35,0,player);
-cube(.48,.5,.45,mat(0x8d5838),0,2.02,0,player);
-cube(.5,.15,.46,mat(0x171717),0,2.35,0,player);
-cube(.25,.7,.27,mat(0x284b84),-.2,.65,0,player);
-cube(.25,.7,.27,mat(0x284b84),.2,.65,0,player);
-cube(.18,.6,.2,mat(0x8d5838),-.48,1.35,0,player);
-cube(.18,.6,.2,mat(0x8d5838),.48,1.35,0,player);
+
+const character=new THREE.Group();
+player.add(character);
+
+const skin=mat(0x95613f);
+const shirt=mat(0xf1f1e9);
+const jeans=mat(0x244d91);
+const shoes=mat(0x171717);
+const hair=mat(0x17130f);
+const eyes=mat(0x171717);
+
+// Torso
+const torso=cube(.78,.95,.42,shirt,0,1.65,0,character);
+
+// Neck and head
+capsule(.13,.15,skin,0,2.19,0,character);
+sphere(.29,.34,.27,skin,0,2.52,0,character);
+sphere(.29,.13,.28,hair,0,2.78,-.015,character);
+cube(.32,.08,.28,hair,0,2.65,-.19,character);
+
+// Face details
+sphere(.035,.035,.025,eyes,-.105,2.55,.245,character);
+sphere(.035,.035,.025,eyes,.105,2.55,.245,character);
+
+// Arm pivots
+const leftArm=new THREE.Group();
+leftArm.position.set(-.48,2.02,0);
+character.add(leftArm);
+capsule(.13,.52,skin,0,-.35,0,leftArm);
+sphere(.14,.14,.14,skin,0,-.68,0,leftArm);
+
+const rightArm=new THREE.Group();
+rightArm.position.set(.48,2.02,0);
+character.add(rightArm);
+capsule(.13,.52,skin,0,-.35,0,rightArm);
+sphere(.14,.14,.14,skin,0,-.68,0,rightArm);
+
+// Legs
+const leftLeg=new THREE.Group();
+leftLeg.position.set(-.21,1.18,0);
+character.add(leftLeg);
+capsule(.16,.62,jeans,0,-.38,0,leftLeg);
+cube(.3,.17,.48,shoes,0,-.82,.08,leftLeg);
+
+const rightLeg=new THREE.Group();
+rightLeg.position.set(.21,1.18,0);
+character.add(rightLeg);
+capsule(.16,.62,jeans,0,-.38,0,rightLeg);
+cube(.3,.17,.48,shoes,0,-.82,.08,rightLeg);
+
 player.position.set(3.2,0,8);
 
 // Controls
-const keys={left:false,right:false,forward:false,back:false};
+const keys={
+ left:false,right:false,forward:false,back:false,run:false
+};
+
 document.querySelectorAll("[data-k]").forEach(btn=>{
  const key=btn.dataset.k;
  btn.addEventListener("pointerdown",e=>{
@@ -173,6 +273,9 @@ let yaw=0;
 let pitch=0;
 let dragging=false;
 let lastX=0,lastY=0;
+let jumpVelocity=0;
+let onGround=true;
+let animTime=0;
 
 canvas.addEventListener("pointerdown",e=>{
  dragging=true;
@@ -197,12 +300,26 @@ window.addEventListener("keydown",e=>{
  if(e.key==="ArrowRight"||e.key==="d")keys.right=true;
  if(e.key==="ArrowUp"||e.key==="w")keys.forward=true;
  if(e.key==="ArrowDown"||e.key==="s")keys.back=true;
+ if(e.key==="Shift")keys.run=true;
+ if(e.code==="Space")jump();
 });
 window.addEventListener("keyup",e=>{
  if(e.key==="ArrowLeft"||e.key==="a")keys.left=false;
  if(e.key==="ArrowRight"||e.key==="d")keys.right=false;
  if(e.key==="ArrowUp"||e.key==="w")keys.forward=false;
  if(e.key==="ArrowDown"||e.key==="s")keys.back=false;
+ if(e.key==="Shift")keys.run=false;
+});
+
+function jump(){
+ if(!driving&&onGround){
+  jumpVelocity=7;
+  onGround=false;
+ }
+}
+document.getElementById("jump").addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ jump();
 });
 
 const action=document.getElementById("action");
@@ -258,6 +375,27 @@ function updateCamera(target,angle){
  camera.lookAt(target.x,target.y+1.1,target.z);
 }
 
+function animateCharacter(dt,move,run){
+ if(move!==0){
+  const rate=run?13:8;
+  animTime+=dt*rate;
+  const swing=Math.sin(animTime)* (run?.85:.55);
+  leftLeg.rotation.x=swing;
+  rightLeg.rotation.x=-swing;
+  leftArm.rotation.x=-swing*.8;
+  rightArm.rotation.x=swing*.8;
+  character.position.y=Math.abs(Math.sin(animTime*2))*(run?.09:.045);
+  torso.rotation.x=run?-.08:0;
+ }else{
+  leftLeg.rotation.x=THREE.MathUtils.damp(leftLeg.rotation.x,0,9,dt);
+  rightLeg.rotation.x=THREE.MathUtils.damp(rightLeg.rotation.x,0,9,dt);
+  leftArm.rotation.x=THREE.MathUtils.damp(leftArm.rotation.x,0,9,dt);
+  rightArm.rotation.x=THREE.MathUtils.damp(rightArm.rotation.x,0,9,dt);
+  character.position.y=THREE.MathUtils.damp(character.position.y,0,9,dt);
+  torso.rotation.x=0;
+ }
+}
+
 function frame(){
  requestAnimationFrame(frame);
  const dt=Math.min(clock.getDelta(),.04);
@@ -265,31 +403,51 @@ function frame(){
  if(driving){
   const car=cars[activeCar];
   const turn=(keys.left?1:0)-(keys.right?1:0);
+
   if(keys.forward)car.speed=Math.min(car.speed+25*dt,38);
   else if(keys.back)car.speed=Math.max(car.speed-40*dt,-10);
   else car.speed*=Math.pow(.985,dt*60);
 
   car.heading+=turn*dt*(1+Math.abs(car.speed)*.025)*(car.speed<0?-1:1);
+
   const targetVX=Math.sin(car.heading)*car.speed;
   const targetVZ=Math.cos(car.heading)*car.speed;
   car.vx+=(targetVX-car.vx)*(1-Math.exp(-8*dt));
   car.vz+=(targetVZ-car.vz)*(1-Math.exp(-8*dt));
+
   car.mesh.position.x+=car.vx*dt;
   car.mesh.position.z+=car.vz*dt;
   car.mesh.rotation.y=car.heading;
+
+  car.wheels.forEach(w=>w.rotation.x+=car.speed*dt*1.8);
 
   updateCamera(car.mesh.position,car.heading);
   speedText.textContent=Math.round(Math.hypot(car.vx,car.vz)*3.6)+" KM/H";
  }else{
   const move=(keys.forward?1:0)-(keys.back?1:0);
   const turn=(keys.left?1:0)-(keys.right?1:0);
+  const running=keys.run&&move>0;
+  const walkSpeed=running?10:5.5;
+
   heading+=turn*dt*2.5;
-  player.position.x+=Math.sin(heading)*move*6*dt;
-  player.position.z+=Math.cos(heading)*move*6*dt;
+  player.position.x+=Math.sin(heading)*move*walkSpeed*dt;
+  player.position.z+=Math.cos(heading)*move*walkSpeed*dt;
   player.rotation.y=heading;
 
+  animateCharacter(dt,move,running);
+
+  if(!onGround){
+   jumpVelocity-=18*dt;
+   player.position.y+=jumpVelocity*dt;
+   if(player.position.y<=0){
+    player.position.y=0;
+    jumpVelocity=0;
+    onGround=true;
+   }
+  }
+
   updateCamera(player.position,heading);
-  speedText.textContent=Math.round(Math.abs(move)*6*3.6)+" KM/H";
+  speedText.textContent=Math.round(Math.abs(move)*walkSpeed*3.6)+" KM/H";
  }
 
  renderer.render(scene,camera);
@@ -309,5 +467,5 @@ window.addEventListener("resize",()=>{
 }
 </script>
 </body>
-</html>
-
+ </html>
+ 
