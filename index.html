@@ -27,7 +27,7 @@ button:active,button.active{background:#ff315c;transform:scale(.95)}
 </head>
 <body>
 <div id="brand">VICE GROVE 3D</div>
-<div id="tip">Grove Street · Find CJ's ride</div>
+<div id="tip">Grove Street · Drag screen to turn/look</div>
 <div id="speed">0 KM/H</div>
 <div id="mode"><span id="modeIcon" class="mode-dot"></span><span id="modeText">WALK MODE</span></div>
 <div id="err"></div>
@@ -222,12 +222,13 @@ driveArrow.add(arrowShaft, arrowHead);
 driveArrow.visible = false;
 modeMarker.add(driveArrow);
 
-// Controls
+// Button controls
 const keys = { left: false, right: false, forward: false, back: false };
 document.querySelectorAll('[data-k]').forEach(b => {
   const k = b.dataset.k;
   const set = v => e => {
     e.preventDefault();
+    e.stopPropagation();
     keys[k] = v;
     b.classList.toggle('active', v);
   };
@@ -249,6 +250,42 @@ let playerHeading = 0;
 let walkSpeedSmooth = 0;
 let walkCycle = 0;
 
+// Touch screen drag turn/camera orbit
+let draggingScreen = false;
+let lastPointerX = 0;
+let lastPointerY = 0;
+let camYawOffset = 0;
+let camPitchOffset = 0;
+
+canvas.addEventListener('pointerdown', e => {
+  draggingScreen = true;
+  lastPointerX = e.clientX;
+  lastPointerY = e.clientY;
+});
+
+addEventListener('pointermove', e => {
+  if (!draggingScreen) return;
+  const dx = e.clientX - lastPointerX;
+  const dy = e.clientY - lastPointerY;
+  lastPointerX = e.clientX;
+  lastPointerY = e.clientY;
+
+  const turnSensitivity = 0.0085;
+  if (!driving) {
+    playerHeading -= dx * turnSensitivity;
+    camPitchOffset = THREE.MathUtils.clamp(camPitchOffset + dy * 0.004, -0.35, 0.55);
+  } else {
+    camYawOffset -= dx * turnSensitivity;
+    camPitchOffset = THREE.MathUtils.clamp(camPitchOffset + dy * 0.004, -0.35, 0.55);
+  }
+});
+
+function stopDrag() {
+  draggingScreen = false;
+}
+addEventListener('pointerup', stopDrag);
+addEventListener('pointercancel', stopDrag);
+
 function syncModeUI() {
   if (driving) {
     modeText.textContent = 'DRIVE MODE';
@@ -267,10 +304,12 @@ function syncModeUI() {
 }
 syncModeUI();
 
-actionBtn.addEventListener('click', () => {
+actionBtn.addEventListener('click', e => {
+  e.stopPropagation();
   if (!driving && player.position.distanceTo(car.position) < 5.5) {
     driving = true;
     player.visible = false;
+    camYawOffset = 0;
     syncModeUI();
   } else if (driving) {
     driving = false;
@@ -280,6 +319,7 @@ actionBtn.addEventListener('click', () => {
     player.position.set(exitX, 0, exitZ);
     playerHeading = carHeading;
     carSpeed *= 0.25;
+    camYawOffset = 0;
     syncModeUI();
   }
 });
@@ -312,37 +352,44 @@ function frame() {
     modeMarker.position.set(car.position.x, 0.04, car.position.z);
     modeMarker.rotation.y = carHeading;
 
+    if (!draggingScreen) {
+      camYawOffset *= Math.pow(0.94, dt * 60);
+    }
+
     speedEl.textContent = Math.round(Math.abs(carSpeed) * 3.6) + ' KM/H';
   } else {
     const moveInput = (keys.forward ? 1 : 0) - (keys.back ? 1 : 0);
     const turnInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
 
-    playerHeading += turnInput * dt * 2.55;
-    const targetSpeed = moveInput * 5.8;
-    walkSpeedSmooth += (targetSpeed - walkSpeedSmooth) * (1 - Math.exp(-12 * dt));
+    playerHeading += turnInput * dt * 2.65;
+    const targetSpeed = moveInput * 6.0;
+    walkSpeedSmooth += (targetSpeed - walkSpeedSmooth) * (1 - Math.exp(-14 * dt));
 
     player.position.x += Math.sin(playerHeading) * walkSpeedSmooth * dt;
     player.position.z += Math.cos(playerHeading) * walkSpeedSmooth * dt;
     player.rotation.y = playerHeading;
 
-    const movingMag = Math.abs(walkSpeedSmooth) / 5.8;
+    const movingMag = Math.abs(walkSpeedSmooth) / 6.0;
     if (movingMag > 0.03) {
-      walkCycle += dt * (6.5 + movingMag * 6.5);
-      const swing = Math.sin(walkCycle) * 0.68 * movingMag;
+      walkCycle += dt * (7.2 + movingMag * 6.8);
+      const strideDir = walkSpeedSmooth >= 0 ? 1 : -1;
+      const swing = Math.sin(walkCycle) * 0.74 * movingMag * strideDir;
       leftLeg.rotation.x = swing;
       rightLeg.rotation.x = -swing;
-      leftArm.rotation.x = -swing * 0.85;
-      rightArm.rotation.x = swing * 0.85;
-      torsoGroup.position.y = 1.32 + Math.abs(Math.cos(walkCycle)) * 0.05 * movingMag;
-      torsoGroup.rotation.z = Math.sin(walkCycle) * 0.04 * movingMag;
+      leftArm.rotation.x = -swing * 0.88;
+      rightArm.rotation.x = swing * 0.88;
+      torsoGroup.position.y = 1.32 + Math.abs(Math.cos(walkCycle)) * 0.055 * movingMag;
+      torsoGroup.rotation.z = Math.sin(walkCycle) * 0.045 * movingMag;
+      torsoGroup.rotation.x = 0.08 * movingMag * strideDir;
     } else {
-      walkCycle += dt * 2.2;
-      leftLeg.rotation.x *= 0.82;
-      rightLeg.rotation.x *= 0.82;
-      leftArm.rotation.x = Math.sin(walkCycle) * 0.04;
-      rightArm.rotation.x = -Math.sin(walkCycle) * 0.04;
-      torsoGroup.position.y = 1.32 + Math.sin(walkCycle) * 0.015;
-      torsoGroup.rotation.z *= 0.85;
+      walkCycle += dt * 2.4;
+      leftLeg.rotation.x *= Math.pow(0.05, dt);
+      rightLeg.rotation.x *= Math.pow(0.05, dt);
+      leftArm.rotation.x = Math.sin(walkCycle) * 0.045;
+      rightArm.rotation.x = -Math.sin(walkCycle) * 0.045;
+      torsoGroup.position.y = 1.32 + Math.sin(walkCycle) * 0.016;
+      torsoGroup.rotation.z *= Math.pow(0.05, dt);
+      torsoGroup.rotation.x *= Math.pow(0.05, dt);
     }
 
     modeMarker.position.set(player.position.x, 0.02, player.position.z);
@@ -354,22 +401,24 @@ function frame() {
     actionBtn.style.opacity = near ? '1' : '0.78';
   }
 
+  // Smooth third-person camera behind focus + touch drag angle
   const focus = driving ? car : player;
-  const heading = driving ? carHeading : playerHeading;
-  const dist = driving ? 8.2 : 5.8;
-  const camY = driving ? 4.4 : 3.6;
+  const viewYaw = (driving ? carHeading : playerHeading) + camYawOffset;
+  const dist = driving ? 8.2 : 5.7;
+  const baseCamY = driving ? 4.4 : 3.55;
+  const camY = THREE.MathUtils.clamp(baseCamY + camPitchOffset * 3.2, 1.8, 7.5);
 
   const desiredPos = new THREE.Vector3(
-    focus.position.x - Math.sin(heading) * dist,
+    focus.position.x - Math.sin(viewYaw) * dist,
     camY,
-    focus.position.z - Math.cos(heading) * dist
+    focus.position.z - Math.cos(viewYaw) * dist
   );
-  camera.position.lerp(desiredPos, 1 - Math.exp(-8.5 * dt));
+  camera.position.lerp(desiredPos, 1 - Math.exp(-10 * dt));
 
   const lookTarget = new THREE.Vector3(
-    focus.position.x + Math.sin(heading) * 2.2,
-    driving ? 1.15 : 1.45,
-    focus.position.z + Math.cos(heading) * 2.2
+    focus.position.x + Math.sin(viewYaw) * 2.2,
+    (driving ? 1.15 : 1.45) - camPitchOffset * 0.8,
+    focus.position.z + Math.cos(viewYaw) * 2.2
   );
   camera.lookAt(lookTarget);
 
@@ -385,4 +434,5 @@ addEventListener('resize', () => {
 });
 </script>
 </body>
-</html>
+  </html>
+  
