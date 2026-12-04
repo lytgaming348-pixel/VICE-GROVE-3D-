@@ -27,7 +27,7 @@ button:active,button.active{background:#ff315c;transform:scale(.95)}
 </head>
 <body>
 <div id="brand">VICE GROVE 3D</div>
-<div id="tip">Grove Street · Drag screen to turn/look</div>
+<div id="tip">Grove Street · Drag to turn · Grab any car</div>
 <div id="speed">0 KM/H</div>
 <div id="mode"><span id="modeIcon" class="mode-dot"></span><span id="modeText">WALK MODE</span></div>
 <div id="err"></div>
@@ -101,9 +101,11 @@ for (let i = -5; i <= 5; i++) {
   }
 }
 
-// City buildings
+// City buildings + collision boxes
+const buildingColliders = [];
 const palette = [0x586d87, 0x7e6675, 0x527073, 0x9c7b5e, 0x47556f, 0x767f90].map(c => mat(c, 0.82));
 const roofMat = mat(0x323b4c, 0.85);
+
 for (let x = -5; x < 5; x++) {
   for (let z = -5; z < 5; z++) {
     if (Math.abs(x) <= 1 && Math.abs(z) <= 1) continue;
@@ -116,39 +118,87 @@ for (let x = -5; x < 5; x++) {
       const m = palette[(Math.abs(x * 5 + z * 2 + k)) % palette.length];
       box(bw, h, bd, m, bx, h / 2, bz);
       box(bw + 0.3, 0.35, bd + 0.3, roofMat, bx, h + 0.15, bz);
+      buildingColliders.push({
+        minX: bx - bw / 2,
+        maxX: bx + bw / 2,
+        minZ: bz - bd / 2,
+        maxZ: bz + bd / 2
+      });
     }
   }
 }
 
-// Car
-const car = new THREE.Group();
-scene.add(car);
-const redCar = mat(0xd91f45, 0.32, 0.25);
+// Car builder with tail/brake lights + variant styling
 const darkTrim = mat(0x161c26, 0.6, 0.2);
 const glassMat = mat(0x88c9e0, 0.18, 0.2);
 const headLight = mat(0xfff3b8, 0.2, 0.1);
-const tailLight = mat(0xff2748, 0.3, 0.1);
 
-box(2.22, 0.62, 4.15, redCar, 0, 0.72, 0, car);
-box(1.68, 0.68, 1.95, glassMat, 0, 1.32, -0.15, car);
-box(1.72, 0.08, 1.85, redCar, 0, 1.68, -0.15, car);
-box(2.26, 0.14, 4.22, darkTrim, 0, 0.42, 0, car);
+function createCar(colorHex, x, z, heading, style = 'sedan') {
+  const group = new THREE.Group();
+  const bodyMat = mat(colorHex, 0.32, 0.25);
+  const tailMat = new THREE.MeshStandardMaterial({
+    color: 0xff2748,
+    emissive: new THREE.Color(0x550612),
+    emissiveIntensity: 0.4,
+    roughness: 0.3
+  });
 
-for (const wx of [-1.14, 1.14]) {
-  for (const wz of [-1.35, 1.35]) {
-    const wheelGroup = new THREE.Group();
-    wheelGroup.position.set(wx, 0.43, wz);
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.28, 14), darkTrim);
-    tire.rotation.z = Math.PI / 2;
-    wheelGroup.add(tire);
-    car.add(wheelGroup);
+  const lengthZ = style === 'sport' ? 4.35 : 4.15;
+  const widthX = style === 'sport' ? 2.28 : 2.22;
+  const cabinLen = style === 'sport' ? 1.75 : 1.95;
+  const cabinH = style === 'sport' ? 0.56 : 0.68;
+
+  box(widthX, 0.62, lengthZ, bodyMat, 0, 0.72, 0, group);
+  box(widthX - 0.54, cabinH, cabinLen, glassMat, 0, 1.03 + cabinH / 2, -0.15, group);
+  box(widthX - 0.5, 0.08, cabinLen - 0.1, bodyMat, 0, 1.07 + cabinH, -0.15, group);
+  box(widthX + 0.04, 0.14, lengthZ + 0.07, darkTrim, 0, 0.42, 0, group);
+
+  if (style === 'sport') {
+    box(widthX - 0.2, 0.1, 0.45, bodyMat, 0, 1.15, -lengthZ / 2 + 0.35, group);
   }
+
+  for (const wx of [-widthX / 2 - 0.02, widthX / 2 + 0.02]) {
+    for (const wz of [-1.35, 1.35]) {
+      const wheelGroup = new THREE.Group();
+      wheelGroup.position.set(wx, 0.43, wz);
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.28, 14), darkTrim);
+      tire.rotation.z = Math.PI / 2;
+      wheelGroup.add(tire);
+      group.add(wheelGroup);
+    }
+  }
+
+  const rearZ = -lengthZ / 2 - 0.02;
+  const frontZ = lengthZ / 2 + 0.02;
+  for (const lx of [-0.74, 0.74]) {
+    box(0.38, 0.16, 0.08, headLight, lx, 0.78, frontZ, group);
+    box(0.4, 0.18, 0.09, tailMat, lx, 0.78, rearZ, group);
+  }
+
+  group.position.set(x, 0, z);
+  group.rotation.y = heading;
+  scene.add(group);
+
+  return {
+    mesh: group,
+    tailMat,
+    vx: 0,
+    vz: 0,
+    speed: 0,
+    heading,
+    radius: 2.15
+  };
 }
-for (const lx of [-0.74, 0.74]) {
-  box(0.38, 0.16, 0.08, headLight, lx, 0.78, 2.09, car);
-  box(0.38, 0.16, 0.08, tailLight, lx, 0.78, -2.09, car);
-}
-car.position.set(0, 0, 8);
+
+const cars = [
+  createCar(0xd91f45, 0, 8, 0, 'sedan'),
+  createCar(0x2563eb, 14, -14, Math.PI / 2, 'sport'),
+  createCar(0xeab308, -28, 14, 0, 'sedan'),
+  createCar(0x10b981, 28, 28, -Math.PI / 2, 'sport'),
+  createCar(0xa855f7, -14, -28, Math.PI, 'sedan')
+];
+
+let activeCarIndex = 0;
 
 // CJ Character with articulated limbs
 const player = new THREE.Group();
@@ -222,6 +272,68 @@ driveArrow.add(arrowShaft, arrowHead);
 driveArrow.visible = false;
 modeMarker.add(driveArrow);
 
+// Collision helpers
+function resolveCircleBox(pos, radius, boxObj) {
+  const closestX = THREE.MathUtils.clamp(pos.x, boxObj.minX, boxObj.maxX);
+  const closestZ = THREE.MathUtils.clamp(pos.z, boxObj.minZ, boxObj.maxZ);
+  const dx = pos.x - closestX;
+  const dz = pos.z - closestZ;
+  const distSq = dx * dx + dz * dz;
+
+  if (distSq < radius * radius) {
+    const dist = Math.sqrt(distSq);
+    if (dist > 0.0001) {
+      const overlap = radius - dist;
+      pos.x += (dx / dist) * overlap;
+      pos.z += (dz / dist) * overlap;
+      return { hit: true, nx: dx / dist, nz: dz / dist };
+    } else {
+      const leftPen = Math.abs(pos.x - boxObj.minX);
+      const rightPen = Math.abs(boxObj.maxX - pos.x);
+      const topPen = Math.abs(pos.z - boxObj.minZ);
+      const botPen = Math.abs(boxObj.maxZ - pos.z);
+      const minPen = Math.min(leftPen, rightPen, topPen, botPen);
+      if (minPen === leftPen) { pos.x = boxObj.minX - radius; return { hit: true, nx: -1, nz: 0 }; }
+      if (minPen === rightPen) { pos.x = boxObj.maxX + radius; return { hit: true, nx: 1, nz: 0 }; }
+      if (minPen === topPen) { pos.z = boxObj.minZ - radius; return { hit: true, nx: 0, nz: -1 }; }
+      pos.z = boxObj.maxZ + radius; return { hit: true, nx: 0, nz: 1 };
+    }
+  }
+  return { hit: false, nx: 0, nz: 0 };
+}
+
+function resolveCircleCircle(posA, radA, posB, radB, pushA = 1, pushB = 0) {
+  const dx = posA.x - posB.x;
+  const dz = posA.z - posB.z;
+  const minDist = radA + radB;
+  const distSq = dx * dx + dz * dz;
+  if (distSq < minDist * minDist) {
+    const dist = Math.sqrt(distSq) || 0.001;
+    const nx = dx / dist;
+    const nz = dz / dist;
+    const overlap = minDist - dist;
+    posA.x += nx * overlap * pushA;
+    posA.z += nz * overlap * pushA;
+    posB.x -= nx * overlap * pushB;
+    posB.z -= nz * overlap * pushB;
+    return { hit: true, nx, nz };
+  }
+  return { hit: false, nx: 0, nz: 0 };
+}
+
+function findNearestCarIndex(fromPos, maxDist = 5.6) {
+  let bestIdx = -1;
+  let bestDist = maxDist;
+  for (let i = 0; i < cars.length; i++) {
+    const d = fromPos.distanceTo(cars[i].mesh.position);
+    if (d < bestDist) {
+      bestDist = d;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
 // Button controls
 const keys = { left: false, right: false, forward: false, back: false };
 document.querySelectorAll('[data-k]').forEach(b => {
@@ -244,11 +356,10 @@ const modeIcon = document.querySelector('#modeIcon');
 const speedEl = document.querySelector('#speed');
 
 let driving = false;
-let carSpeed = 0;
-let carHeading = 0;
 let playerHeading = 0;
 let walkSpeedSmooth = 0;
 let walkCycle = 0;
+let boostHoldTime = 0;
 
 // Touch screen drag turn/camera orbit
 let draggingScreen = false;
@@ -306,19 +417,28 @@ syncModeUI();
 
 actionBtn.addEventListener('click', e => {
   e.stopPropagation();
-  if (!driving && player.position.distanceTo(car.position) < 5.5) {
-    driving = true;
-    player.visible = false;
-    camYawOffset = 0;
-    syncModeUI();
-  } else if (driving) {
+  if (!driving) {
+    const nearIdx = findNearestCarIndex(player.position, 5.6);
+    if (nearIdx !== -1) {
+      activeCarIndex = nearIdx;
+      driving = true;
+      player.visible = false;
+      camYawOffset = 0;
+      boostHoldTime = 0;
+      syncModeUI();
+    }
+  } else {
+    const c = cars[activeCarIndex];
     driving = false;
     player.visible = true;
-    const exitX = car.position.x + Math.cos(carHeading) * 2.6;
-    const exitZ = car.position.z - Math.sin(carHeading) * 2.6;
+    const exitX = c.mesh.position.x + Math.cos(c.heading) * 2.65;
+    const exitZ = c.mesh.position.z - Math.sin(c.heading) * 2.65;
     player.position.set(exitX, 0, exitZ);
-    playerHeading = carHeading;
-    carSpeed *= 0.25;
+    for (const b of buildingColliders) resolveCircleBox(player.position, 0.55, b);
+    playerHeading = c.heading;
+    c.speed *= 0.25;
+    c.vx *= 0.25;
+    c.vz *= 0.25;
     camYawOffset = 0;
     syncModeUI();
   }
@@ -331,108 +451,24 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.04);
 
   if (driving) {
-    if (keys.forward) {
-      carSpeed = Math.min(carSpeed + 26 * dt, 40);
-    } else if (keys.back) {
-      carSpeed = Math.max(carSpeed - 42 * dt, -10);
-    } else {
-      carSpeed *= Math.pow(0.986, dt * 60);
-      if (Math.abs(carSpeed) < 0.08) carSpeed = 0;
-    }
-
+    const c = cars[activeCarIndex];
     const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-    const reverseSign = carSpeed < -0.1 ? -1 : 1;
-    const speedFactor = Math.min(1, Math.abs(carSpeed) / 4);
-    carHeading += steer * dt * (1.1 + Math.abs(carSpeed) * 0.032) * reverseSign * (0.35 + 0.65 * speedFactor);
+    const isDrifting = Math.abs(steer) > 0 && Math.abs(c.speed) > 12;
 
-    car.rotation.y = carHeading;
-    car.position.x += Math.sin(carHeading) * carSpeed * dt;
-    car.position.z += Math.cos(carHeading) * carSpeed * dt;
-
-    modeMarker.position.set(car.position.x, 0.04, car.position.z);
-    modeMarker.rotation.y = carHeading;
-
-    if (!draggingScreen) {
-      camYawOffset *= Math.pow(0.94, dt * 60);
-    }
-
-    speedEl.textContent = Math.round(Math.abs(carSpeed) * 3.6) + ' KM/H';
-  } else {
-    const moveInput = (keys.forward ? 1 : 0) - (keys.back ? 1 : 0);
-    const turnInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-
-    playerHeading += turnInput * dt * 2.65;
-    const targetSpeed = moveInput * 6.0;
-    walkSpeedSmooth += (targetSpeed - walkSpeedSmooth) * (1 - Math.exp(-14 * dt));
-
-    player.position.x += Math.sin(playerHeading) * walkSpeedSmooth * dt;
-    player.position.z += Math.cos(playerHeading) * walkSpeedSmooth * dt;
-    player.rotation.y = playerHeading;
-
-    const movingMag = Math.abs(walkSpeedSmooth) / 6.0;
-    if (movingMag > 0.03) {
-      walkCycle += dt * (7.2 + movingMag * 6.8);
-      const strideDir = walkSpeedSmooth >= 0 ? 1 : -1;
-      const swing = Math.sin(walkCycle) * 0.74 * movingMag * strideDir;
-      leftLeg.rotation.x = swing;
-      rightLeg.rotation.x = -swing;
-      leftArm.rotation.x = -swing * 0.88;
-      rightArm.rotation.x = swing * 0.88;
-      torsoGroup.position.y = 1.32 + Math.abs(Math.cos(walkCycle)) * 0.055 * movingMag;
-      torsoGroup.rotation.z = Math.sin(walkCycle) * 0.045 * movingMag;
-      torsoGroup.rotation.x = 0.08 * movingMag * strideDir;
+    if (keys.forward) {
+      boostHoldTime += dt;
     } else {
-      walkCycle += dt * 2.4;
-      leftLeg.rotation.x *= Math.pow(0.05, dt);
-      rightLeg.rotation.x *= Math.pow(0.05, dt);
-      leftArm.rotation.x = Math.sin(walkCycle) * 0.045;
-      rightArm.rotation.x = -Math.sin(walkCycle) * 0.045;
-      torsoGroup.position.y = 1.32 + Math.sin(walkCycle) * 0.016;
-      torsoGroup.rotation.z *= Math.pow(0.05, dt);
-      torsoGroup.rotation.x *= Math.pow(0.05, dt);
+      boostHoldTime = Math.max(0, boostHoldTime - dt * 2.5);
     }
 
-    modeMarker.position.set(player.position.x, 0.02, player.position.z);
-    modeMarker.rotation.y = playerHeading;
-    speedEl.textContent = 'ON FOOT';
+    const boosting = keys.forward && boostHoldTime > 1.1 && !isDrifting;
+    const maxForward = boosting ? 48 : 39;
+    const accelRate = boosting ? 34 : 26;
 
-    const near = player.position.distanceTo(car.position) < 5.5;
-    actionBtn.textContent = near ? 'GET IN CAR' : 'FIND CAR';
-    actionBtn.style.opacity = near ? '1' : '0.78';
-  }
-
-  // Smooth third-person camera behind focus + touch drag angle
-  const focus = driving ? car : player;
-  const viewYaw = (driving ? carHeading : playerHeading) + camYawOffset;
-  const dist = driving ? 8.2 : 5.7;
-  const baseCamY = driving ? 4.4 : 3.55;
-  const camY = THREE.MathUtils.clamp(baseCamY + camPitchOffset * 3.2, 1.8, 7.5);
-
-  const desiredPos = new THREE.Vector3(
-    focus.position.x - Math.sin(viewYaw) * dist,
-    camY,
-    focus.position.z - Math.cos(viewYaw) * dist
-  );
-  camera.position.lerp(desiredPos, 1 - Math.exp(-10 * dt));
-
-  const lookTarget = new THREE.Vector3(
-    focus.position.x + Math.sin(viewYaw) * 2.2,
-    (driving ? 1.15 : 1.45) - camPitchOffset * 0.8,
-    focus.position.z + Math.cos(viewYaw) * 2.2
-  );
-  camera.lookAt(lookTarget);
-
-  renderer.render(scene, camera);
-}
-
-frame();
-
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-</script>
-</body>
-  </html>
+    let braking = false;
+    if (keys.forward) {
+      c.speed = Math.min(c.speed + accelRate * dt, maxForward);
+    } else if (keys.back) {
+      if (c.speed > 1.5) braking = true;
+      c.speed = Math.max(c.speed - 45 * dt,
   
