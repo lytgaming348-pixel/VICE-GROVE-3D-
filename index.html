@@ -1,58 +1,197 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>VICE GROVE 3D</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>VICE GROVE 3D</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b14;color:white;font-family:Arial,sans-serif;touch-action:none}canvas{width:100%;height:100%;display:block}
-#brand{position:fixed;top:12px;left:13px;color:#ff365e;font-weight:900;letter-spacing:2px;text-shadow:0 0 12px #ff174d;pointer-events:none}
-#speed{position:fixed;top:10px;right:10px;background:#101827dd;border:1px solid #ff365e;border-radius:12px;padding:8px 11px;font-weight:bold;pointer-events:none}
-#mode{position:fixed;top:51px;right:10px;background:#101827bb;border-radius:9px;padding:6px 9px;font-size:11px;pointer-events:none}
-#controls{position:fixed;bottom:15px;left:0;right:0;display:flex;justify-content:space-between;padding:0 13px;align-items:end;pointer-events:none}
-.pad{display:flex;gap:8px;pointer-events:auto}.right{flex-direction:column;align-items:center}
-button{width:58px;height:58px;border-radius:16px;border:1px solid #ffffff77;background:#111b2ddd;color:white;font-size:23px;font-weight:bold;touch-action:none;user-select:none}
-button:active,button.active{background:#ff315c}
-#gas{width:70px;height:70px;border-radius:50%;background:#13a878dd}#brake{height:52px;background:#d9384ddd;font-size:13px}
-#action{position:fixed;bottom:105px;right:18px;width:auto;min-width:94px;height:44px;padding:0 14px;border-radius:13px;background:#ff315c;font-size:13px}
-#tip{position:fixed;top:51px;left:13px;font-size:11px;color:#e5edf8;text-shadow:0 1px 3px #000;pointer-events:none}
-</style></head><body>
-<div id="brand">VICE GROVE 3D</div><div id="speed">0 KM/H</div><div id="mode">WALK MODE</div><div id="tip">Explore the city · Find your car</div><canvas id="game"></canvas>
-<div id="controls"><div class="pad"><button data-k="left">◀</button><button data-k="right">▶</button></div><div class="pad right"><button id="gas" data-k="forward">▲</button><button id="brake" data-k="back">▼</button></div></div>
-<button id="action">GET IN CAR</button>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b14;color:white;font-family:Arial,sans-serif;touch-action:none}
+canvas{width:100%;height:100%;display:block}
+#brand{position:fixed;top:12px;left:13px;color:#ff365e;font-weight:900;letter-spacing:2px;text-shadow:0 0 12px #ff174d;pointer-events:none;font-size:16px}
+#tip{position:fixed;top:36px;left:13px;font-size:11px;color:#e5edf8;text-shadow:0 1px 3px #000;pointer-events:none}
+#speed{position:fixed;top:10px;right:10px;background:#101827dd;border:1px solid #ff365e;border-radius:12px;padding:8px 11px;font-weight:bold;pointer-events:none;font-size:13px}
+#mode{position:fixed;top:48px;right:10px;background:#101827cc;border:1px solid #ffffff2b;border-radius:10px;padding:6px 10px;font-size:11px;font-weight:bold;pointer-events:none;display:flex;align-items:center;gap:6px}
+.mode-dot{width:10px;height:10px;border-radius:50%;background:#38bdf8;display:inline-block}
+.mode-arrow{font-size:13px;line-height:1;color:#ff4d73;font-weight:900}
+#controls{position:fixed;bottom:14px;left:0;right:0;display:flex;justify-content:space-between;padding:0 14px;align-items:flex-end;pointer-events:none}
+.pad{display:flex;gap:10px;pointer-events:auto}
+.right{flex-direction:column;align-items:center}
+button{width:56px;height:56px;border-radius:16px;border:1px solid #ffffff77;background:#111b2ddd;color:white;font-size:22px;font-weight:bold;touch-action:none;user-select:none;transition:transform .08s ease,background .12s ease}
+button:active,button.active{background:#ff315c;transform:scale(.95)}
+#gas{width:68px;height:68px;border-radius:50%;background:#13a878dd}
+#brake{height:50px;background:#d9384ddd;font-size:13px}
+#action{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:auto;min-width:118px;height:42px;padding:0 16px;border-radius:14px;background:#ff315c;border:1px solid #ffffff88;font-size:12px;letter-spacing:.6px;pointer-events:auto;box-shadow:0 4px 16px #00000066}
+</style>
+</head>
+<body>
+<div id="brand">VICE GROVE 3D</div>
+<div id="tip">Grove Street · Find CJ's ride</div>
+<div id="speed">0 KM/H</div>
+<div id="mode"><span id="modeIcon" class="mode-dot"></span><span id="modeText">WALK MODE</span></div>
+<canvas id="game"></canvas>
+
+<div id="controls">
+  <div class="pad">
+    <button data-k="left">◀</button>
+    <button data-k="right">▶</button>
+  </div>
+  <div class="pad right">
+    <button id="gas" data-k="forward">▲</button>
+    <button id="brake" data-k="back">▼</button>
+  </div>
+</div>
+<button id="action">FIND CAR</button>
+
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const canvas=document.querySelector('#game'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x91b8d0);scene.fog=new THREE.Fog(0x91b8d0,100,270);
-const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
-scene.add(new THREE.HemisphereLight(0xc8e5ff,0x293044,2.1));
-const sun=new THREE.DirectionalLight(0xffe2c1,2.2);sun.position.set(-45,80,30);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
-const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.8});
-function box(w,h,d,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-box(500,.2,500,mat(0x355d49),0,-.2,0);
-const road=mat(0x242a35),yellow=mat(0xf4d56b);
-for(let i=-5;i<=5;i++){let p=i*28;box(10,.12,300,road,p,0,0);box(300,.12,10,road,0,.01,p);for(let n=-5;n<=5;n++){box(.15,.025,4,yellow,p,.08,n*26);box(4,.025,.15,yellow,n*26,.08,p)}}
-const palette=[0x566a83,0x7d6574,0x526d70,0x9a795d,0x46536c,0x777e8d].map(mat);
-for(let x=-5;x<5;x++)for(let z=-5;z<5;z++){if(Math.abs(x)<=1&&Math.abs(z)<=1)continue;for(let k=0;k<2;k++){let bx=x*28+(k?8:-8),bz=z*28+(k?-8:8),h=10+Math.random()*30;box(8+Math.random()*4,h,8+Math.random()*4,palette[Math.floor(Math.random()*palette.length)],bx,h/2,bz)}}
-// car
-const car=new THREE.Group();scene.add(car);const red=mat(0xd91f45),black=mat(0x171d28),glass=new THREE.MeshStandardMaterial({color:0x8ac9df,metalness:.2,roughness:.2});
-box(2.2,.65,4.1,red,0,.75,0,car);box(1.65,.72,1.95,glass,0,1.38,-.15,car);
-for(let x of [-1.12,1.12])for(let z of [-1.35,1.35]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.28,16),black);w.rotation.z=Math.PI/2;w.position.set(x,.43,z);car.add(w)}
-for(let x of [-.72,.72])box(.38,.18,.08,mat(0xfff0b0),x,.82,-2.08,car);
-car.position.set(0,0,8);
-// simple player avatar
-const player=new THREE.Group();scene.add(player);
-const skin=mat(0xc98e69),shirt=mat(0x263e78),pants=mat(0x202431),hair=mat(0x25202a);
-box(.72,.85,.42,shirt,0,1.35,0,player);box(.48,.55,.44,skin,0,2.05,0,player);box(.52,.18,.48,hair,0,2.39,0,player);
-for(let x of [-.2,.2]){box(.24,.75,.25,pants,x,.58,0,player);box(.25,.16,.34,black,x,.12,-.04,player);box(.18,.65,.22,skin,x>0?.49:-.49,1.38,0,player)}
-player.position.set(3,0,8);player.visible=true;
-const keys={left:false,right:false,forward:false,back:false};document.querySelectorAll('[data-k]').forEach(b=>{let k=b.dataset.k;const set=v=>e=>{e.preventDefault();keys[k]=v};b.addEventListener('pointerdown',set(true));b.addEventListener('pointerup',set(false));b.addEventListener('pointercancel',set(false));b.addEventListener('pointerleave',set(false))});
-const action=document.querySelector('#action'),modeLabel=document.querySelector('#mode');let driving=false,carSpeed=0,carHeading=0,playerHeading=0;
-action.addEventListener('click',()=>{if(!driving&&player.position.distanceTo(car.position)<5){driving=true;player.visible=false;modeLabel.textContent='DRIVE MODE';action.textContent='GET OUT';}else if(driving){driving=false;player.visible=true;player.position.set(car.position.x+2.7,0,car.position.z);playerHeading=carHeading;modeLabel.textContent='WALK MODE';action.textContent='GET IN CAR';carSpeed=0;}});
-const clock=new THREE.Clock();
-function frame(){requestAnimationFrame(frame);let dt=Math.min(clock.getDelta(),.04);
-if(driving){if(keys.forward)carSpeed=Math.min(carSpeed+22*dt,38);else carSpeed*=Math.pow(.985,dt*60);if(keys.back)carSpeed=Math.max(carSpeed-42*dt,-8);let steer=(keys.left?1:0)-(keys.right?1:0);carHeading+=steer*dt*(.9+Math.abs(carSpeed)*.035)*(carSpeed<0?-1:1);car.rotation.y=carHeading;car.position.x+=Math.sin(carHeading)*carSpeed*dt;car.position.z+=Math.cos(carHeading)*carSpeed*dt;document.querySelector('#speed').textContent=Math.round(Math.abs(carSpeed)*3.6)+' KM/H';}
-else{let move=(keys.forward?1:0)-(keys.back?1:0),turn=(keys.left?1:0)-(keys.right?1:0);playerHeading+=turn*dt*2.2;if(move){player.position.x+=Math.sin(playerHeading)*move*5*dt;player.position.z+=Math.cos(playerHeading)*move*5*dt;}player.rotation.y=playerHeading;document.querySelector('#speed').textContent='ON FOOT';}
-let focus=driving?car:player;let heading=driving?carHeading:playerHeading;let distance=driving?8:6,height=driving?5.2:4.2;
-let target=new THREE.Vector3(focus.position.x-Math.sin(heading)*distance,height,focus.position.z-Math.cos(heading)*distance);camera.position.lerp(target,1-Math.pow(.001,dt));camera.lookAt(focus.position.x,driving?1.1:1.5,focus.position.z+Math.cos(heading)*2);
-if(!driving){let near=player.position.distanceTo(car.position)<5;action.textContent=near?'GET IN CAR':'FIND CAR';action.style.opacity=near?'1':'.7';}
-renderer.render(scene,camera)}
-frame();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-</script></body></html>
+
+const canvas = document.querySelector('#game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fb6cf);
+scene.fog = new THREE.Fog(0x8fb6cf, 95, 265);
+
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 450);
+
+scene.add(new THREE.HemisphereLight(0xd4ebff, 0x2a3246, 2.15));
+const sun = new THREE.DirectionalLight(0xffe4c4, 2.25);
+sun.position.set(-45, 75, 35);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 10;
+sun.shadow.camera.far = 220;
+const d = 65;
+sun.shadow.camera.left = -d;
+sun.shadow.camera.right = d;
+sun.shadow.camera.top = d;
+sun.shadow.camera.bottom = -d;
+scene.add(sun);
+
+const mat = (c, r = 0.8, m = 0.05) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+
+function box(w, h, d, m, x, y, z, parent = scene) {
+  const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  o.position.set(x, y, z);
+  o.castShadow = true;
+  o.receiveShadow = true;
+  parent.add(o);
+  return o;
+}
+
+// Ground & Roads
+box(520, 0.2, 520, mat(0x36604a, 0.92), 0, -0.22, 0);
+const roadMat = mat(0x232934, 0.85);
+const curbMat = mat(0x6d7788, 0.8);
+const yellowMat = mat(0xf4d56b, 0.6);
+
+for (let i = -5; i <= 5; i++) {
+  const p = i * 28;
+  box(10.6, 0.14, 320, curbMat, p, -0.02, 0);
+  box(320, 0.14, 10.6, curbMat, 0, -0.015, p);
+  box(10, 0.16, 320, roadMat, p, 0, 0);
+  box(320, 0.16, 10, roadMat, 0, 0.01, p);
+  for (let n = -5; n <= 5; n++) {
+    box(0.16, 0.03, 4.2, yellowMat, p, 0.095, n * 26);
+    box(4.2, 0.03, 0.16, yellowMat, n * 26, 0.095, p);
+  }
+}
+
+// City buildings
+const palette = [0x586d87, 0x7e6675, 0x527073, 0x9c7b5e, 0x47556f, 0x767f90].map(c => mat(c, 0.82));
+const roofMat = mat(0x323b4c, 0.85);
+for (let x = -5; x < 5; x++) {
+  for (let z = -5; z < 5; z++) {
+    if (Math.abs(x) <= 1 && Math.abs(z) <= 1) continue;
+    for (let k = 0; k < 2; k++) {
+      const bx = x * 28 + (k ? 8.2 : -8.2);
+      const bz = z * 28 + (k ? -8.2 : 8.2);
+      const h = 10 + ((Math.abs(x * 7 + z * 13 + k * 5) % 28));
+      const bw = 8.5 + ((Math.abs(x + z + k) % 3) * 1.4);
+      const bd = 8.5 + ((Math.abs(x * 3 + k) % 3) * 1.4);
+      const m = palette[(Math.abs(x * 5 + z * 2 + k)) % palette.length];
+      box(bw, h, bd, m, bx, h / 2, bz);
+      box(bw + 0.3, 0.35, bd + 0.3, roofMat, bx, h + 0.15, bz);
+    }
+  }
+}
+
+// Car
+const car = new THREE.Group();
+scene.add(car);
+const redCar = mat(0xd91f45, 0.32, 0.25);
+const darkTrim = mat(0x161c26, 0.6, 0.2);
+const glassMat = mat(0x88c9e0, 0.18, 0.2);
+const headLight = mat(0xfff3b8, 0.2, 0.1);
+const tailLight = mat(0xff2748, 0.3, 0.1);
+
+box(2.22, 0.62, 4.15, redCar, 0, 0.72, 0, car);
+box(1.68, 0.68, 1.95, glassMat, 0, 1.32, -0.15, car);
+box(1.72, 0.08, 1.85, redCar, 0, 1.68, -0.15, car);
+box(2.26, 0.14, 4.22, darkTrim, 0, 0.42, 0, car);
+
+for (const wx of [-1.14, 1.14]) {
+  for (const wz of [-1.35, 1.35]) {
+    const wheelGroup = new THREE.Group();
+    wheelGroup.position.set(wx, 0.43, wz);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.28, 16), darkTrim);
+    tire.rotation.z = Math.PI / 2;
+    tire.castShadow = true;
+    wheelGroup.add(tire);
+    car.add(wheelGroup);
+  }
+}
+for (const lx of [-0.74, 0.74]) {
+  box(0.38, 0.16, 0.08, headLight, lx, 0.78, 2.09, car);
+  box(0.38, 0.16, 0.08, tailLight, lx, 0.78, -2.09, car);
+}
+car.position.set(0, 0, 8);
+
+// CJ Character with articulated limbs
+const player = new THREE.Group();
+scene.add(player);
+
+const cjSkin = mat(0x8d5838, 0.78);
+const cjTank = mat(0xf4f6f9, 0.82);
+const cjJeans = mat(0x284b84, 0.85);
+const cjHair = mat(0x18181d, 0.9);
+const cjShoe = mat(0x14171f, 0.75);
+
+const torsoGroup = new THREE.Group();
+torsoGroup.position.set(0, 1.32, 0);
+player.add(torsoGroup);
+
+box(0.72, 0.82, 0.42, cjTank, 0, 0, 0, torsoGroup);
+box(0.48, 0.52, 0.44, cjSkin, 0, 0.7, 0, torsoGroup);
+box(0.51, 0.16, 0.46, cjHair, 0, 1.0, 0.01, torsoGroup);
+box(0.51, 0.14, 0.12, cjHair, 0, 0.92, -0.18, torsoGroup);
+
+const leftArm = new THREE.Group();
+leftArm.position.set(-0.48, 0.34, 0);
+box(0.2, 0.62, 0.22, cjSkin, 0, -0.26, 0, leftArm);
+torsoGroup.add(leftArm);
+
+const rightArm = new THREE.Group();
+rightArm.position.set(0.48, 0.34, 0);
+box(0.2, 0.62, 0.22, cjSkin, 0, -0.26, 0, rightArm);
+torsoGroup.add(rightArm);
+
+const leftLeg = new THREE.Group();
+leftLeg.position.set(-0.2, 0.92, 0);
+box(0.24, 0.72, 0.26, cjJeans, 0, -0.36, 0, leftLeg);
+box(0.25, 0.15, 0.36, cjShoe, 0, -0.76, 0.04, leftLeg);
+player.add(leftLeg);
+
+const rightLeg = new THREE.Group();
+rightLeg.position.set(0.2, 0.92, 0);
+box(0.24, 0.72, 0.26, cjJeans, 0, -0.36, 0, rightLeg);
+box(0.25, 0.15, 0.36, cjShoe, 0, -0.76, 0.04, rightLeg);
+player.add(rightLeg);
+
+player.position.set(3
+
