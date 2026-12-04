@@ -51,8 +51,13 @@ function showErr(msg) {
   errBox.style.display = 'block';
   errBox.textContent = '3D Error: ' + msg;
 }
-addEventListener('error', e => showErr(e.message || 'Script error'));
-addEventListener('unhandledrejection', e => showErr(e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+addEventListener('error', function(e) {
+  showErr(e && e.message ? e.message : 'Script error');
+});
+addEventListener('unhandledrejection', function(e) {
+  const r = e && e.reason;
+  showErr(r && r.message ? r.message : String(r || 'Promise error'));
+});
 </script>
 
 <script type="module">
@@ -83,7 +88,6 @@ function box(w, h, d, m, x, y, z, parent = scene) {
   return o;
 }
 
-// Ground & Roads
 box(520, 0.2, 520, mat(0x36604a, 0.92), 0, -0.22, 0);
 const roadMat = mat(0x232934, 0.85);
 const curbMat = mat(0x6d7788, 0.8);
@@ -101,7 +105,6 @@ for (let i = -5; i <= 5; i++) {
   }
 }
 
-// City buildings + collision boxes
 const buildingColliders = [];
 const palette = [0x586d87, 0x7e6675, 0x527073, 0x9c7b5e, 0x47556f, 0x767f90].map(c => mat(c, 0.82));
 const roofMat = mat(0x323b4c, 0.85);
@@ -128,7 +131,6 @@ for (let x = -5; x < 5; x++) {
   }
 }
 
-// Car builder with tail/brake lights + variant styling
 const darkTrim = mat(0x161c26, 0.6, 0.2);
 const glassMat = mat(0x88c9e0, 0.18, 0.2);
 const headLight = mat(0xfff3b8, 0.2, 0.1);
@@ -179,15 +181,7 @@ function createCar(colorHex, x, z, heading, style = 'sedan') {
   group.rotation.y = heading;
   scene.add(group);
 
-  return {
-    mesh: group,
-    tailMat,
-    vx: 0,
-    vz: 0,
-    speed: 0,
-    heading,
-    radius: 2.15
-  };
+  return { mesh: group, tailMat, vx: 0, vz: 0, speed: 0, heading, radius: 2.15 };
 }
 
 const cars = [
@@ -200,7 +194,6 @@ const cars = [
 
 let activeCarIndex = 0;
 
-// CJ Character with articulated limbs
 const player = new THREE.Group();
 scene.add(player);
 
@@ -244,7 +237,6 @@ player.add(rightLeg);
 player.position.set(3.2, 0, 8);
 player.visible = true;
 
-// Mode indicator on ground: Circle while walking, Arrow while driving
 const modeMarker = new THREE.Group();
 scene.add(modeMarker);
 
@@ -272,14 +264,12 @@ driveArrow.add(arrowShaft, arrowHead);
 driveArrow.visible = false;
 modeMarker.add(driveArrow);
 
-// Collision helpers
 function resolveCircleBox(pos, radius, boxObj) {
   const closestX = THREE.MathUtils.clamp(pos.x, boxObj.minX, boxObj.maxX);
   const closestZ = THREE.MathUtils.clamp(pos.z, boxObj.minZ, boxObj.maxZ);
   const dx = pos.x - closestX;
   const dz = pos.z - closestZ;
   const distSq = dx * dx + dz * dz;
-
   if (distSq < radius * radius) {
     const dist = Math.sqrt(distSq);
     if (dist > 0.0001) {
@@ -287,17 +277,17 @@ function resolveCircleBox(pos, radius, boxObj) {
       pos.x += (dx / dist) * overlap;
       pos.z += (dz / dist) * overlap;
       return { hit: true, nx: dx / dist, nz: dz / dist };
-    } else {
-      const leftPen = Math.abs(pos.x - boxObj.minX);
-      const rightPen = Math.abs(boxObj.maxX - pos.x);
-      const topPen = Math.abs(pos.z - boxObj.minZ);
-      const botPen = Math.abs(boxObj.maxZ - pos.z);
-      const minPen = Math.min(leftPen, rightPen, topPen, botPen);
-      if (minPen === leftPen) { pos.x = boxObj.minX - radius; return { hit: true, nx: -1, nz: 0 }; }
-      if (minPen === rightPen) { pos.x = boxObj.maxX + radius; return { hit: true, nx: 1, nz: 0 }; }
-      if (minPen === topPen) { pos.z = boxObj.minZ - radius; return { hit: true, nx: 0, nz: -1 }; }
-      pos.z = boxObj.maxZ + radius; return { hit: true, nx: 0, nz: 1 };
     }
+    const leftPen = Math.abs(pos.x - boxObj.minX);
+    const rightPen = Math.abs(boxObj.maxX - pos.x);
+    const topPen = Math.abs(pos.z - boxObj.minZ);
+    const botPen = Math.abs(boxObj.maxZ - pos.z);
+    const minPen = Math.min(leftPen, rightPen, topPen, botPen);
+    if (minPen === leftPen) { pos.x = boxObj.minX - radius; return { hit: true, nx: -1, nz: 0 }; }
+    if (minPen === rightPen) { pos.x = boxObj.maxX + radius; return { hit: true, nx: 1, nz: 0 }; }
+    if (minPen === topPen) { pos.z = boxObj.minZ - radius; return { hit: true, nx: 0, nz: -1 }; }
+    pos.z = boxObj.maxZ + radius;
+    return { hit: true, nx: 0, nz: 1 };
   }
   return { hit: false, nx: 0, nz: 0 };
 }
@@ -334,7 +324,6 @@ function findNearestCarIndex(fromPos, maxDist = 5.6) {
   return bestIdx;
 }
 
-// Button controls
 const keys = { left: false, right: false, forward: false, back: false };
 document.querySelectorAll('[data-k]').forEach(b => {
   const k = b.dataset.k;
@@ -361,7 +350,6 @@ let walkSpeedSmooth = 0;
 let walkCycle = 0;
 let boostHoldTime = 0;
 
-// Touch screen drag turn/camera orbit
 let draggingScreen = false;
 let lastPointerX = 0;
 let lastPointerY = 0;
@@ -380,20 +368,16 @@ addEventListener('pointermove', e => {
   const dy = e.clientY - lastPointerY;
   lastPointerX = e.clientX;
   lastPointerY = e.clientY;
-
   const turnSensitivity = 0.0085;
   if (!driving) {
     playerHeading -= dx * turnSensitivity;
-    camPitchOffset = THREE.MathUtils.clamp(camPitchOffset + dy * 0.004, -0.35, 0.55);
   } else {
     camYawOffset -= dx * turnSensitivity;
-    camPitchOffset = THREE.MathUtils.clamp(camPitchOffset + dy * 0.004, -0.35, 0.55);
   }
+  camPitchOffset = THREE.MathUtils.clamp(camPitchOffset + dy * 0.004, -0.35, 0.55);
 });
 
-function stopDrag() {
-  draggingScreen = false;
-}
+function stopDrag() { draggingScreen = false; }
 addEventListener('pointerup', stopDrag);
 addEventListener('pointercancel', stopDrag);
 
@@ -455,11 +439,8 @@ function frame() {
     const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
     const isDrifting = Math.abs(steer) > 0 && Math.abs(c.speed) > 12;
 
-    if (keys.forward) {
-      boostHoldTime += dt;
-    } else {
-      boostHoldTime = Math.max(0, boostHoldTime - dt * 2.5);
-    }
+    if (keys.forward) boostHoldTime += dt;
+    else boostHoldTime = Math.max(0, boostHoldTime - dt * 2.5);
 
     const boosting = keys.forward && boostHoldTime > 1.1 && !isDrifting;
     const maxForward = boosting ? 48 : 39;
@@ -476,21 +457,15 @@ function frame() {
       if (Math.abs(c.speed) < 0.08) c.speed = 0;
     }
 
-    if (isDrifting) {
-      c.speed *= Math.pow(0.992, dt * 60);
-    }
+    if (isDrifting) c.speed *= Math.pow(0.992, dt * 60);
 
     const reverseSign = c.speed < -0.1 ? -1 : 1;
     const speedFactor = Math.min(1, Math.abs(c.speed) / 4);
     const turnMult = isDrifting ? 1.28 : 1.0;
     c.heading += steer * dt * (1.12 + Math.abs(c.speed) * 0.032) * turnMult * reverseSign * (0.35 + 0.65 * speedFactor);
 
-    const fwdX = Math.sin(c.heading);
-    const fwdZ = Math.cos(c.heading);
-    const desiredVx = fwdX * c.speed;
-    const desiredVz = fwdZ * c.speed;
-
-    // Lower lateral grip during drift for sliding feel
+    const desiredVx = Math.sin(c.heading) * c.speed;
+    const desiredVz = Math.cos(c.heading) * c.speed;
     const grip = isDrifting ? 3.8 : 9.5;
     const blend = 1 - Math.exp(-grip * dt);
     c.vx += (desiredVx - c.vx) * blend;
@@ -500,12 +475,10 @@ function frame() {
     c.mesh.position.z += c.vz * dt;
     c.mesh.rotation.y = c.heading;
 
-    // Brake light intensity
     const brakeGlow = braking || (keys.back && c.speed <= 1.5);
     c.tailMat.emissiveIntensity = brakeGlow ? 2.4 : 0.4;
     c.tailMat.color.setHex(brakeGlow ? 0xff4d6d : 0xff2748);
 
-    // Building collision for active car
     for (const b of buildingColliders) {
       const col = resolveCircleBox(c.mesh.position, c.radius, b);
       if (col.hit) {
@@ -515,7 +488,6 @@ function frame() {
       }
     }
 
-    // Car-to-car collision
     for (let i = 0; i < cars.length; i++) {
       if (i === activeCarIndex) continue;
       const other = cars[i];
@@ -532,9 +504,7 @@ function frame() {
     modeMarker.position.set(c.mesh.position.x, 0.04, c.mesh.position.z);
     modeMarker.rotation.y = c.heading;
 
-    if (!draggingScreen) {
-      camYawOffset *= Math.pow(0.94, dt * 60);
-    }
+    if (!draggingScreen) camYawOffset *= Math.pow(0.94, dt * 60);
 
     const kmh = Math.round(Math.hypot(c.vx, c.vz) * 3.6);
     speedEl.textContent = boosting ? kmh + ' KM/H · BOOST' : isDrifting ? kmh + ' KM/H · DRIFT' : kmh + ' KM/H';
@@ -550,15 +520,8 @@ function frame() {
     player.position.z += Math.cos(playerHeading) * walkSpeedSmooth * dt;
     player.rotation.y = playerHeading;
 
-    // Player building collision
-    for (const b of buildingColliders) {
-      resolveCircleBox(player.position, 0.55, b);
-    }
-
-    // Player vs cars collision
-    for (let i = 0; i < cars.length; i++) {
-      resolveCircleCircle(player.position, 0.55, cars[i].mesh.position, cars[i].radius, 1, 0);
-    }
+    for (const b of buildingColliders) resolveCircleBox(player.position, 0.55, b);
+    for (let i = 0; i < cars.length; i++) resolveCircleCircle(player.position, 0.55, cars[i].mesh.position, cars[i].radius, 1, 0);
 
     const movingMag = Math.abs(walkSpeedSmooth) / 6.0;
     if (movingMag > 0.03) {
@@ -569,4 +532,19 @@ function frame() {
       rightLeg.rotation.x = -swing;
       leftArm.rotation.x = -swing * 0.88;
       rightArm.rotation.x = swing * 0.88;
-      to
+      torsoGroup.position.y = 1.32 + Math.abs(Math.cos(walkCycle)) * 0.055 * movingMag;
+      torsoGroup.rotation.z = Math.sin(walkCycle) * 0.045 * movingMag;
+      torsoGroup.rotation.x = 0.08 * movingMag * strideDir;
+    } else {
+      walkCycle += dt * 2.4;
+      leftLeg.rotation.x *= Math.pow(0.05, dt);
+      rightLeg.rotation.x *= Math.pow(0.05, dt);
+      leftArm.rotation.x = Math.sin(walkCycle) * 0.045;
+      rightArm.rotation.x = -Math.sin(walkCycle) * 0.045;
+      torsoGroup.position.y = 1.32 + Math.sin(walkCycle) * 0.016;
+      torsoGroup.rotation.z *= Math.pow(0.05, dt);
+      torsoGroup.rotation.x *= Math.pow(0.05, dt);
+    }
+
+    modeMarker.position.set(player.position.x, 0.02, player.position.z);
+    modeMarker.rotati
