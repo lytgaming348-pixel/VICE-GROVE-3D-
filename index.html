@@ -6,23 +6,23 @@
 <title>VICE GROVE 3D</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b14;color:white;font-family:Arial,sans-serif;touch-action:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1b263b;color:#ffffff;font-family:Arial,sans-serif;touch-action:none}
 canvas{width:100%;height:100%;display:block}
-#brand{position:fixed;top:12px;left:13px;color:#ff365e;font-weight:900;letter-spacing:2px;text-shadow:0 0 12px #ff174d;pointer-events:none;font-size:16px}
-#tip{position:fixed;top:36px;left:13px;font-size:11px;color:#e5edf8;text-shadow:0 1px 3px #000;pointer-events:none}
-#speed{position:fixed;top:10px;right:10px;background:#101827dd;border:1px solid #ff365e;border-radius:12px;padding:8px 11px;font-weight:bold;pointer-events:none;font-size:13px}
-#mode{position:fixed;top:48px;right:10px;background:#101827cc;border:1px solid #ffffff2b;border-radius:10px;padding:6px 10px;font-size:11px;font-weight:bold;pointer-events:none;display:flex;align-items:center;gap:6px}
+#brand{position:fixed;top:12px;left:13px;color:#ff365e;font-weight:900;letter-spacing:2px;text-shadow:0 1px 4px #000000;pointer-events:none;font-size:16px}
+#tip{position:fixed;top:36px;left:13px;font-size:11px;color:#f1f5f9;text-shadow:0 1px 3px #000000;pointer-events:none}
+#speed{position:fixed;top:10px;right:10px;background:#0f172a;border:1px solid #ff365e;border-radius:12px;padding:8px 11px;font-weight:bold;pointer-events:none;font-size:13px}
+#mode{position:fixed;top:48px;right:10px;background:#0f172a;border:1px solid #ffffff33;border-radius:10px;padding:6px 10px;font-size:11px;font-weight:bold;pointer-events:none;display:flex;align-items:center;gap:6px}
 .mode-dot{width:10px;height:10px;border-radius:50%;background:#38bdf8;display:inline-block}
 .mode-arrow{font-size:13px;line-height:1;color:#ff4d73;font-weight:900}
 #controls{position:fixed;bottom:14px;left:0;right:0;display:flex;justify-content:space-between;padding:0 14px;align-items:flex-end;pointer-events:none}
 .pad{display:flex;gap:10px;pointer-events:auto}
 .right{flex-direction:column;align-items:center}
-button{width:56px;height:56px;border-radius:16px;border:1px solid #ffffff77;background:#111b2ddd;color:white;font-size:22px;font-weight:bold;touch-action:none;user-select:none;transition:transform .08s ease,background .12s ease}
+button{width:56px;height:56px;border-radius:16px;border:1px solid #ffffff88;background:#111b2d;color:#ffffff;font-size:22px;font-weight:bold;touch-action:none;user-select:none}
 button:active,button.active{background:#ff315c;transform:scale(.95)}
-#gas{width:68px;height:68px;border-radius:50%;background:#13a878dd}
-#brake{height:50px;background:#d9384ddd;font-size:13px}
-#action{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:auto;min-width:118px;height:42px;padding:0 16px;border-radius:14px;background:#ff315c;border:1px solid #ffffff88;font-size:12px;letter-spacing:.6px;pointer-events:auto;box-shadow:0 4px 16px #00000066}
-#err{position:fixed;top:82px;left:13px;right:13px;background:#3b0d18ee;border:1px solid #ff4d73;border-radius:10px;padding:8px 10px;font-size:11px;color:#ffd6df;display:none;pointer-events:none;word-break:break-word}
+#gas{width:68px;height:68px;border-radius:50%;background:#13a878}
+#brake{height:50px;background:#d9384d;font-size:13px}
+#action{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:auto;min-width:118px;height:42px;padding:0 16px;border-radius:14px;background:#ff315c;border:1px solid #ffffff99;font-size:12px;letter-spacing:.6px;pointer-events:auto}
+#err{position:fixed;top:82px;left:13px;right:13px;background:#450a0a;border:1px solid #f87171;border-radius:10px;padding:8px 10px;font-size:11px;color:#fecaca;display:none;pointer-events:none;word-break:break-word}
 </style>
 </head>
 <body>
@@ -46,40 +46,41 @@ button:active,button.active{background:#ff315c;transform:scale(.95)}
 <button id="action">FIND CAR</button>
 
 <script>
-const errBox = document.querySelector('#err');
+const errBox = document.getElementById('err');
 function showErr(msg) {
   errBox.style.display = 'block';
-  errBox.textContent = '3D Error: ' + msg;
+  errBox.textContent = 'Error: ' + msg;
 }
-addEventListener('error', function(e) {
-  showErr(e && e.message ? e.message : 'Script error');
+window.addEventListener('error', function(e) {
+  showErr(e && e.message ? e.message : 'Runtime error');
 });
-addEventListener('unhandledrejection', function(e) {
+window.addEventListener('unhandledrejection', function(e) {
   const r = e && e.reason;
-  showErr(r && r.message ? r.message : String(r || 'Promise error'));
+  showErr(r && r.message ? r.message : String(r || 'Module error'));
 });
 </script>
 
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-const canvas = document.querySelector('#game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.35));
-renderer.setSize(innerWidth, innerHeight);
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+renderer.setSize(window.innerWidth, window.innerHeight);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fb6cf);
-scene.fog = new THREE.Fog(0x8fb6cf, 95, 265);
+scene.fog = new THREE.Fog(0x8fb6cf, 100, 270);
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 450);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 450);
 
-scene.add(new THREE.HemisphereLight(0xd4ebff, 0x2a3246, 2.2));
-const sun = new THREE.DirectionalLight(0xffe4c4, 1.8);
-sun.position.set(-45, 75, 35);
-scene.add(sun);
+scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+const dirLight = new THREE.DirectionalLight(0xfff2dc, 0.9);
+dirLight.position.set(-40, 70, 35);
+scene.add(dirLight);
 
-const mat = (c, r = 0.8, m = 0.05) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+const lmat = (c) => new THREE.MeshLambertMaterial({ color: c });
+const bmat = (c) => new THREE.MeshBasicMaterial({ color: c });
 
 function box(w, h, d, m, x, y, z, parent = scene) {
   const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
@@ -88,10 +89,11 @@ function box(w, h, d, m, x, y, z, parent = scene) {
   return o;
 }
 
-box(520, 0.2, 520, mat(0x36604a, 0.92), 0, -0.22, 0);
-const roadMat = mat(0x232934, 0.85);
-const curbMat = mat(0x6d7788, 0.8);
-const yellowMat = mat(0xf4d56b, 0.6);
+// Ground & Roads
+box(520, 0.2, 520, lmat(0x36604a), 0, -0.22, 0);
+const roadMat = lmat(0x232934);
+const curbMat = lmat(0x6d7788);
+const yellowMat = bmat(0xf4d56b);
 
 for (let i = -5; i <= 5; i++) {
   const p = i * 28;
@@ -105,9 +107,10 @@ for (let i = -5; i <= 5; i++) {
   }
 }
 
+// City buildings + collision boxes
 const buildingColliders = [];
-const palette = [0x586d87, 0x7e6675, 0x527073, 0x9c7b5e, 0x47556f, 0x767f90].map(c => mat(c, 0.82));
-const roofMat = mat(0x323b4c, 0.85);
+const palette = [0x586d87, 0x7e6675, 0x527073, 0x9c7b5e, 0x47556f, 0x767f90].map(c => lmat(c));
+const roofMat = lmat(0x323b4c);
 
 for (let x = -5; x < 5; x++) {
   for (let z = -5; z < 5; z++) {
@@ -115,10 +118,10 @@ for (let x = -5; x < 5; x++) {
     for (let k = 0; k < 2; k++) {
       const bx = x * 28 + (k ? 8.2 : -8.2);
       const bz = z * 28 + (k ? -8.2 : 8.2);
-      const h = 10 + ((Math.abs(x * 7 + z * 13 + k * 5) % 28));
+      const h = 10 + (Math.abs(x * 7 + z * 13 + k * 5) % 28);
       const bw = 8.5 + ((Math.abs(x + z + k) % 3) * 1.4);
       const bd = 8.5 + ((Math.abs(x * 3 + k) % 3) * 1.4);
-      const m = palette[(Math.abs(x * 5 + z * 2 + k)) % palette.length];
+      const m = palette[Math.abs(x * 5 + z * 2 + k) % palette.length];
       box(bw, h, bd, m, bx, h / 2, bz);
       box(bw + 0.3, 0.35, bd + 0.3, roofMat, bx, h + 0.15, bz);
       buildingColliders.push({
@@ -131,19 +134,15 @@ for (let x = -5; x < 5; x++) {
   }
 }
 
-const darkTrim = mat(0x161c26, 0.6, 0.2);
-const glassMat = mat(0x88c9e0, 0.18, 0.2);
-const headLight = mat(0xfff3b8, 0.2, 0.1);
+// Cars
+const darkTrim = lmat(0x161c26);
+const glassMat = lmat(0x88c9e0);
+const headLight = bmat(0xfff3b8);
 
 function createCar(colorHex, x, z, heading, style = 'sedan') {
   const group = new THREE.Group();
-  const bodyMat = mat(colorHex, 0.32, 0.25);
-  const tailMat = new THREE.MeshStandardMaterial({
-    color: 0xff2748,
-    emissive: new THREE.Color(0x550612),
-    emissiveIntensity: 0.4,
-    roughness: 0.3
-  });
+  const bodyMat = lmat(colorHex);
+  const tailMat = bmat(0xff2748);
 
   const lengthZ = style === 'sport' ? 4.35 : 4.15;
   const widthX = style === 'sport' ? 2.28 : 2.22;
@@ -163,7 +162,7 @@ function createCar(colorHex, x, z, heading, style = 'sedan') {
     for (const wz of [-1.35, 1.35]) {
       const wheelGroup = new THREE.Group();
       wheelGroup.position.set(wx, 0.43, wz);
-      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.28, 14), darkTrim);
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.28, 12), darkTrim);
       tire.rotation.z = Math.PI / 2;
       wheelGroup.add(tire);
       group.add(wheelGroup);
@@ -194,14 +193,15 @@ const cars = [
 
 let activeCarIndex = 0;
 
+// CJ Character
 const player = new THREE.Group();
 scene.add(player);
 
-const cjSkin = mat(0x8d5838, 0.78);
-const cjTank = mat(0xf4f6f9, 0.82);
-const cjJeans = mat(0x284b84, 0.85);
-const cjHair = mat(0x18181d, 0.9);
-const cjShoe = mat(0x14171f, 0.75);
+const cjSkin = lmat(0x8d5838);
+const cjTank = lmat(0xf4f6f9);
+const cjJeans = lmat(0x284b84);
+const cjHair = lmat(0x18181d);
+const cjShoe = lmat(0x14171f);
 
 const torsoGroup = new THREE.Group();
 torsoGroup.position.set(0, 1.32, 0);
@@ -235,29 +235,24 @@ box(0.25, 0.15, 0.36, cjShoe, 0, -0.76, 0.04, rightLeg);
 player.add(rightLeg);
 
 player.position.set(3.2, 0, 8);
-player.visible = true;
 
+// Ground Indicator: Circle (Walk) / Arrow (Drive)
 const modeMarker = new THREE.Group();
 scene.add(modeMarker);
 
 const walkCircle = new THREE.Mesh(
-  new THREE.RingGeometry(0.62, 0.84, 28),
-  new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+  new THREE.RingGeometry(0.62, 0.84, 24),
+  bmat(0x38bdf8)
 );
+walkCircle.material.side = THREE.DoubleSide;
 walkCircle.rotation.x = -Math.PI / 2;
 walkCircle.position.y = 0.05;
 modeMarker.add(walkCircle);
 
 const driveArrow = new THREE.Group();
-const arrowShaft = new THREE.Mesh(
-  new THREE.BoxGeometry(0.26, 0.04, 0.78),
-  new THREE.MeshBasicMaterial({ color: 0xff365e })
-);
+const arrowShaft = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.78), bmat(0xff365e));
 arrowShaft.position.set(0, 0.06, 0.15);
-const arrowHead = new THREE.Mesh(
-  new THREE.ConeGeometry(0.45, 0.62, 3),
-  new THREE.MeshBasicMaterial({ color: 0xff365e })
-);
+const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.62, 3), bmat(0xff365e));
 arrowHead.rotation.x = Math.PI / 2;
 arrowHead.position.set(0, 0.06, 0.72);
 driveArrow.add(arrowShaft, arrowHead);
@@ -325,13 +320,15 @@ function findNearestCarIndex(fromPos, maxDist = 5.6) {
 }
 
 const keys = { left: false, right: false, forward: false, back: false };
-document.querySelectorAll('[data-k]').forEach(b => {
+document.querySelectorAll('[data-k]').forEach(function(b) {
   const k = b.dataset.k;
-  const set = v => e => {
-    e.preventDefault();
-    e.stopPropagation();
-    keys[k] = v;
-    b.classList.toggle('active', v);
+  const set = function(v) {
+    return function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      keys[k] = v;
+      b.classList.toggle('active', v);
+    };
   };
   b.addEventListener('pointerdown', set(true));
   b.addEventListener('pointerup', set(false));
@@ -339,10 +336,10 @@ document.querySelectorAll('[data-k]').forEach(b => {
   b.addEventListener('pointerleave', set(false));
 });
 
-const actionBtn = document.querySelector('#action');
-const modeText = document.querySelector('#modeText');
-const modeIcon = document.querySelector('#modeIcon');
-const speedEl = document.querySelector('#speed');
+const actionBtn = document.getElementById('action');
+const modeText = document.getElementById('modeText');
+const modeIcon = document.getElementById('modeIcon');
+const speedEl = document.getElementById('speed');
 
 let driving = false;
 let playerHeading = 0;
@@ -356,13 +353,13 @@ let lastPointerY = 0;
 let camYawOffset = 0;
 let camPitchOffset = 0;
 
-canvas.addEventListener('pointerdown', e => {
+canvas.addEventListener('pointerdown', function(e) {
   draggingScreen = true;
   lastPointerX = e.clientX;
   lastPointerY = e.clientY;
 });
 
-addEventListener('pointermove', e => {
+window.addEventListener('pointermove', function(e) {
   if (!draggingScreen) return;
   const dx = e.clientX - lastPointerX;
   const dy = e.clientY - lastPointerY;
@@ -378,8 +375,8 @@ addEventListener('pointermove', e => {
 });
 
 function stopDrag() { draggingScreen = false; }
-addEventListener('pointerup', stopDrag);
-addEventListener('pointercancel', stopDrag);
+window.addEventListener('pointerup', stopDrag);
+window.addEventListener('pointercancel', stopDrag);
 
 function syncModeUI() {
   if (driving) {
@@ -399,7 +396,7 @@ function syncModeUI() {
 }
 syncModeUI();
 
-actionBtn.addEventListener('click', e => {
+actionBtn.addEventListener('click', function(e) {
   e.stopPropagation();
   if (!driving) {
     const nearIdx = findNearestCarIndex(player.position, 5.6);
@@ -476,8 +473,7 @@ function frame() {
     c.mesh.rotation.y = c.heading;
 
     const brakeGlow = braking || (keys.back && c.speed <= 1.5);
-    c.tailMat.emissiveIntensity = brakeGlow ? 2.4 : 0.4;
-    c.tailMat.color.setHex(brakeGlow ? 0xff4d6d : 0xff2748);
+    c.tailMat.color.setHex(brakeGlow ? 0xff758f : 0xd90429);
 
     for (const b of buildingColliders) {
       const col = resolveCircleBox(c.mesh.position, c.radius, b);
@@ -547,4 +543,9 @@ function frame() {
     }
 
     modeMarker.position.set(player.position.x, 0.02, player.position.z);
-    modeMarker.rotati
+    modeMarker.rotation.y = playerHeading;
+    speedEl.textContent = 'ON FOOT';
+
+    const nearIdx = findNearestCarIndex(player.position, 5.6);
+    actionBtn.textContent = nearIdx !== -1 ? 'GET IN CAR' : 'FIND CAR';
+    actionBtn.style.opacity =
