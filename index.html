@@ -22,6 +22,7 @@ button:active,button.active{background:#ff315c;transform:scale(.95)}
 #gas{width:68px;height:68px;border-radius:50%;background:#13a878dd}
 #brake{height:50px;background:#d9384ddd;font-size:13px}
 #action{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:auto;min-width:118px;height:42px;padding:0 16px;border-radius:14px;background:#ff315c;border:1px solid #ffffff88;font-size:12px;letter-spacing:.6px;pointer-events:auto;box-shadow:0 4px 16px #00000066}
+#err{position:fixed;top:82px;left:13px;right:13px;background:#3b0d18ee;border:1px solid #ff4d73;border-radius:10px;padding:8px 10px;font-size:11px;color:#ffd6df;display:none;pointer-events:none;word-break:break-word}
 </style>
 </head>
 <body>
@@ -29,6 +30,7 @@ button:active,button.active{background:#ff315c;transform:scale(.95)}
 <div id="tip">Grove Street · Find CJ's ride</div>
 <div id="speed">0 KM/H</div>
 <div id="mode"><span id="modeIcon" class="mode-dot"></span><span id="modeText">WALK MODE</span></div>
+<div id="err"></div>
 <canvas id="game"></canvas>
 
 <div id="controls">
@@ -43,15 +45,23 @@ button:active,button.active{background:#ff315c;transform:scale(.95)}
 </div>
 <button id="action">FIND CAR</button>
 
+<script>
+const errBox = document.querySelector('#err');
+function showErr(msg) {
+  errBox.style.display = 'block';
+  errBox.textContent = '3D Error: ' + msg;
+}
+addEventListener('error', e => showErr(e.message || 'Script error'));
+addEventListener('unhandledrejection', e => showErr(e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+</script>
+
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
 const canvas = document.querySelector('#game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.35));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fb6cf);
@@ -59,18 +69,9 @@ scene.fog = new THREE.Fog(0x8fb6cf, 95, 265);
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 450);
 
-scene.add(new THREE.HemisphereLight(0xd4ebff, 0x2a3246, 2.15));
-const sun = new THREE.DirectionalLight(0xffe4c4, 2.25);
+scene.add(new THREE.HemisphereLight(0xd4ebff, 0x2a3246, 2.2));
+const sun = new THREE.DirectionalLight(0xffe4c4, 1.8);
 sun.position.set(-45, 75, 35);
-sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.camera.near = 10;
-sun.shadow.camera.far = 220;
-const d = 65;
-sun.shadow.camera.left = -d;
-sun.shadow.camera.right = d;
-sun.shadow.camera.top = d;
-sun.shadow.camera.bottom = -d;
 scene.add(sun);
 
 const mat = (c, r = 0.8, m = 0.05) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
@@ -78,8 +79,6 @@ const mat = (c, r = 0.8, m = 0.05) => new THREE.MeshStandardMaterial({ color: c,
 function box(w, h, d, m, x, y, z, parent = scene) {
   const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
   o.position.set(x, y, z);
-  o.castShadow = true;
-  o.receiveShadow = true;
   parent.add(o);
   return o;
 }
@@ -139,9 +138,8 @@ for (const wx of [-1.14, 1.14]) {
   for (const wz of [-1.35, 1.35]) {
     const wheelGroup = new THREE.Group();
     wheelGroup.position.set(wx, 0.43, wz);
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.28, 16), darkTrim);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.28, 14), darkTrim);
     tire.rotation.z = Math.PI / 2;
-    tire.castShadow = true;
     wheelGroup.add(tire);
     car.add(wheelGroup);
   }
@@ -193,5 +191,198 @@ box(0.24, 0.72, 0.26, cjJeans, 0, -0.36, 0, rightLeg);
 box(0.25, 0.15, 0.36, cjShoe, 0, -0.76, 0.04, rightLeg);
 player.add(rightLeg);
 
-player.position.set(3
+player.position.set(3.2, 0, 8);
+player.visible = true;
 
+// Mode indicator on ground: Circle while walking, Arrow while driving
+const modeMarker = new THREE.Group();
+scene.add(modeMarker);
+
+const walkCircle = new THREE.Mesh(
+  new THREE.RingGeometry(0.62, 0.84, 28),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+);
+walkCircle.rotation.x = -Math.PI / 2;
+walkCircle.position.y = 0.05;
+modeMarker.add(walkCircle);
+
+const driveArrow = new THREE.Group();
+const arrowShaft = new THREE.Mesh(
+  new THREE.BoxGeometry(0.26, 0.04, 0.78),
+  new THREE.MeshBasicMaterial({ color: 0xff365e })
+);
+arrowShaft.position.set(0, 0.06, 0.15);
+const arrowHead = new THREE.Mesh(
+  new THREE.ConeGeometry(0.45, 0.62, 3),
+  new THREE.MeshBasicMaterial({ color: 0xff365e })
+);
+arrowHead.rotation.x = Math.PI / 2;
+arrowHead.position.set(0, 0.06, 0.72);
+driveArrow.add(arrowShaft, arrowHead);
+driveArrow.visible = false;
+modeMarker.add(driveArrow);
+
+// Controls
+const keys = { left: false, right: false, forward: false, back: false };
+document.querySelectorAll('[data-k]').forEach(b => {
+  const k = b.dataset.k;
+  const set = v => e => {
+    e.preventDefault();
+    keys[k] = v;
+    b.classList.toggle('active', v);
+  };
+  b.addEventListener('pointerdown', set(true));
+  b.addEventListener('pointerup', set(false));
+  b.addEventListener('pointercancel', set(false));
+  b.addEventListener('pointerleave', set(false));
+});
+
+const actionBtn = document.querySelector('#action');
+const modeText = document.querySelector('#modeText');
+const modeIcon = document.querySelector('#modeIcon');
+const speedEl = document.querySelector('#speed');
+
+let driving = false;
+let carSpeed = 0;
+let carHeading = 0;
+let playerHeading = 0;
+let walkSpeedSmooth = 0;
+let walkCycle = 0;
+
+function syncModeUI() {
+  if (driving) {
+    modeText.textContent = 'DRIVE MODE';
+    modeIcon.className = 'mode-arrow';
+    modeIcon.textContent = '➤';
+    walkCircle.visible = false;
+    driveArrow.visible = true;
+    actionBtn.textContent = 'GET OUT';
+  } else {
+    modeText.textContent = 'WALK MODE';
+    modeIcon.className = 'mode-dot';
+    modeIcon.textContent = '';
+    walkCircle.visible = true;
+    driveArrow.visible = false;
+  }
+}
+syncModeUI();
+
+actionBtn.addEventListener('click', () => {
+  if (!driving && player.position.distanceTo(car.position) < 5.5) {
+    driving = true;
+    player.visible = false;
+    syncModeUI();
+  } else if (driving) {
+    driving = false;
+    player.visible = true;
+    const exitX = car.position.x + Math.cos(carHeading) * 2.6;
+    const exitZ = car.position.z - Math.sin(carHeading) * 2.6;
+    player.position.set(exitX, 0, exitZ);
+    playerHeading = carHeading;
+    carSpeed *= 0.25;
+    syncModeUI();
+  }
+});
+
+const clock = new THREE.Clock();
+
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.04);
+
+  if (driving) {
+    if (keys.forward) {
+      carSpeed = Math.min(carSpeed + 26 * dt, 40);
+    } else if (keys.back) {
+      carSpeed = Math.max(carSpeed - 42 * dt, -10);
+    } else {
+      carSpeed *= Math.pow(0.986, dt * 60);
+      if (Math.abs(carSpeed) < 0.08) carSpeed = 0;
+    }
+
+    const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    const reverseSign = carSpeed < -0.1 ? -1 : 1;
+    const speedFactor = Math.min(1, Math.abs(carSpeed) / 4);
+    carHeading += steer * dt * (1.1 + Math.abs(carSpeed) * 0.032) * reverseSign * (0.35 + 0.65 * speedFactor);
+
+    car.rotation.y = carHeading;
+    car.position.x += Math.sin(carHeading) * carSpeed * dt;
+    car.position.z += Math.cos(carHeading) * carSpeed * dt;
+
+    modeMarker.position.set(car.position.x, 0.04, car.position.z);
+    modeMarker.rotation.y = carHeading;
+
+    speedEl.textContent = Math.round(Math.abs(carSpeed) * 3.6) + ' KM/H';
+  } else {
+    const moveInput = (keys.forward ? 1 : 0) - (keys.back ? 1 : 0);
+    const turnInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+
+    playerHeading += turnInput * dt * 2.55;
+    const targetSpeed = moveInput * 5.8;
+    walkSpeedSmooth += (targetSpeed - walkSpeedSmooth) * (1 - Math.exp(-12 * dt));
+
+    player.position.x += Math.sin(playerHeading) * walkSpeedSmooth * dt;
+    player.position.z += Math.cos(playerHeading) * walkSpeedSmooth * dt;
+    player.rotation.y = playerHeading;
+
+    const movingMag = Math.abs(walkSpeedSmooth) / 5.8;
+    if (movingMag > 0.03) {
+      walkCycle += dt * (6.5 + movingMag * 6.5);
+      const swing = Math.sin(walkCycle) * 0.68 * movingMag;
+      leftLeg.rotation.x = swing;
+      rightLeg.rotation.x = -swing;
+      leftArm.rotation.x = -swing * 0.85;
+      rightArm.rotation.x = swing * 0.85;
+      torsoGroup.position.y = 1.32 + Math.abs(Math.cos(walkCycle)) * 0.05 * movingMag;
+      torsoGroup.rotation.z = Math.sin(walkCycle) * 0.04 * movingMag;
+    } else {
+      walkCycle += dt * 2.2;
+      leftLeg.rotation.x *= 0.82;
+      rightLeg.rotation.x *= 0.82;
+      leftArm.rotation.x = Math.sin(walkCycle) * 0.04;
+      rightArm.rotation.x = -Math.sin(walkCycle) * 0.04;
+      torsoGroup.position.y = 1.32 + Math.sin(walkCycle) * 0.015;
+      torsoGroup.rotation.z *= 0.85;
+    }
+
+    modeMarker.position.set(player.position.x, 0.02, player.position.z);
+    modeMarker.rotation.y = playerHeading;
+    speedEl.textContent = 'ON FOOT';
+
+    const near = player.position.distanceTo(car.position) < 5.5;
+    actionBtn.textContent = near ? 'GET IN CAR' : 'FIND CAR';
+    actionBtn.style.opacity = near ? '1' : '0.78';
+  }
+
+  const focus = driving ? car : player;
+  const heading = driving ? carHeading : playerHeading;
+  const dist = driving ? 8.2 : 5.8;
+  const camY = driving ? 4.4 : 3.6;
+
+  const desiredPos = new THREE.Vector3(
+    focus.position.x - Math.sin(heading) * dist,
+    camY,
+    focus.position.z - Math.cos(heading) * dist
+  );
+  camera.position.lerp(desiredPos, 1 - Math.exp(-8.5 * dt));
+
+  const lookTarget = new THREE.Vector3(
+    focus.position.x + Math.sin(heading) * 2.2,
+    driving ? 1.15 : 1.45,
+    focus.position.z + Math.cos(heading) * 2.2
+  );
+  camera.lookAt(lookTarget);
+
+  renderer.render(scene, camera);
+}
+
+frame();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
