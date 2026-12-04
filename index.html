@@ -24,6 +24,11 @@ button.active,button:active{background:#ff315c}
 #action{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:auto;min-width:115px;height:42px;padding:0 15px;background:#ff315c;font-size:12px}
 #jump{position:fixed;right:18px;bottom:155px;width:55px;height:55px;border-radius:50%;background:#8b5cf6;font-size:12px}
 #err{display:none;position:fixed;top:85px;left:12px;right:12px;background:#450a0a;color:white;padding:10px;border-radius:8px;font-size:12px;z-index:10;overflow-wrap:anywhere}
+#mission{position:fixed;top:88px;left:12px;max-width:190px;background:#101827df;border:1px solid #ff365e;border-radius:10px;padding:8px 10px;font-size:11px;line-height:1.4;pointer-events:none;z-index:2}
+#mission strong{display:block;color:#ff6b88;font-size:10px;letter-spacing:1px;margin-bottom:3px}
+#mapwrap{position:fixed;top:86px;right:10px;width:126px;height:126px;border:2px solid #ff365e;border-radius:12px;overflow:hidden;background:#101827;pointer-events:none;z-index:2}
+#maptitle{position:absolute;top:3px;left:0;right:0;text-align:center;font-size:9px;font-weight:bold;text-shadow:1px 1px 2px #000;z-index:1}
+#minimap{display:block;width:126px;height:126px}
 </style>
 </head>
 <body>
@@ -32,6 +37,17 @@ button.active,button:active{background:#ff315c}
 <div id="tip">Grove Street · Drag screen to turn</div>
 <div id="speed">0 KM/H</div>
 <div id="mode">WALK MODE</div>
+
+<div id="mission">
+<strong>MISSION 01</strong>
+<span id="missionText">Checkpoint သို့သွားပါ</span>
+</div>
+
+<div id="mapwrap">
+<div id="maptitle">VICE GROVE MAP</div>
+<canvas id="minimap" width="126" height="126"></canvas>
+</div>
+
 <div id="err"></div>
 <canvas id="game"></canvas>
 
@@ -70,7 +86,6 @@ const renderer=new THREE.WebGLRenderer({
  powerPreference:"high-performance"
 });
 
-// LOW GRAPHICS FOR MOBILE
 renderer.setPixelRatio(0.75);
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=false;
@@ -150,30 +165,23 @@ const glassMat=mat(0x6d9db0);
 const roofMat=mat(0x303b4b);
 
 function makeBuilding(x,z,h,color){
-
  const group=new THREE.Group();
  scene.add(group);
 
  cube(8,h,8,mat(color),0,h/2,0,group);
  cube(8.2,.25,8.2,roofMat,0,h+.12,0,group);
 
- // Large front window panel
  cube(5,Math.min(1.7,h/4),.08,windowMat,0,Math.min(5,h/2),4.05,group);
  cube(4.7,Math.min(1.4,h/4),.04,glassMat,0,Math.min(5,h/2),4.11,group);
 
- // Entrance
  cube(1.3,2.3,.12,mat(0x292f39),0,1.15,4.12,group);
-
- // Side window
  cube(.08,1.4,2.8,windowMat,4.05,4,0,group);
 
  group.position.set(x,0,z);
 }
 
-// Fewer buildings to reduce draw calls
 for(let x=-3;x<=3;x++){
  for(let z=-3;z<=3;z++){
-
   if(Math.abs(x)<=1&&Math.abs(z)<=1)continue;
 
   const bx=x*28-8;
@@ -193,7 +201,6 @@ const lightMat=mat(0xffe6a3);
 const tailMat=mat(0xff2020);
 
 function makeCar(type,color,x,z,angle){
-
  const g=new THREE.Group();
  const wheels=[];
  const bodyMat=mat(color);
@@ -252,7 +259,6 @@ function makeCar(type,color,x,z,angle){
 
  for(const wx of [-1.12,1.12]){
   for(const wz of [-1.3,1.3]){
-
    const wheel=new THREE.Mesh(
     new THREE.CylinderGeometry(.4,.4,.25,8),
     tireMat
@@ -290,7 +296,6 @@ function makeCar(type,color,x,z,angle){
  };
 }
 
-// 9 CARS
 const cars=[
  makeCar("sports",0xd91f45,0,-22,0),
  makeCar("sports",0x151515,0,-10,0),
@@ -354,6 +359,138 @@ capsule(.16,.62,jeans,0,-.38,0,rightLeg);
 cube(.3,.17,.48,shoes,0,-.82,.08,rightLeg);
 
 player.position.set(3.2,0,8);
+
+// MINI MAP + MISSION SYSTEM
+const missionText=document.getElementById("missionText");
+const mapCanvas=document.getElementById("minimap");
+const mapCtx=mapCanvas.getContext("2d");
+
+let missionStage=0;
+
+const missionCheckpoints=[
+ {x:0,z:-22},
+ {x:-56,z:56}
+];
+
+const missionMarker=new THREE.Mesh(
+ new THREE.TorusGeometry(2.2,.18,4,10),
+ new THREE.MeshBasicMaterial({color:0xffd34e})
+);
+
+missionMarker.rotation.x=Math.PI/2;
+missionMarker.position.set(0,.18,-22);
+scene.add(missionMarker);
+
+let mapTimer=0;
+
+function currentMissionTarget(){
+ if(missionStage===0)return missionCheckpoints[0];
+ if(missionStage===2)return missionCheckpoints[1];
+ return null;
+}
+
+function updateMission(){
+ const target=currentMissionTarget();
+ const actor=driving?cars[activeCar].mesh.position:player.position;
+
+ if(missionStage===0 &&
+ Math.hypot(player.position.x-target.x,player.position.z-target.z)<4){
+  missionStage=1;
+  missionText.textContent="ကားတစ်စီးထဲ ဝင်ပါ";
+ }
+
+ if(missionStage===1 && driving){
+  missionStage=2;
+  missionMarker.position.set(
+   missionCheckpoints[1].x,.18,missionCheckpoints[1].z
+  );
+  missionText.textContent="Drop-off checkpoint ကို ကားမောင်းပါ";
+ }
+
+ if(missionStage===2 &&
+ Math.hypot(actor.x-missionCheckpoints[1].x,actor.z-missionCheckpoints[1].z)<8){
+  missionStage=3;
+  missionMarker.visible=false;
+  missionText.textContent="Mission Complete!";
+ }
+
+ if(missionStage===0 || missionStage===2){
+  missionMarker.visible=true;
+  const pulse=1+Math.sin(performance.now()*.004)*.12;
+  missionMarker.scale.set(pulse,pulse,pulse);
+ }else{
+  missionMarker.visible=false;
+ }
+}
+
+function drawMiniMap(){
+ const ctx=mapCtx,w=126,h=126,scale=.62;
+ const center=driving?cars[activeCar].mesh.position:player.position;
+
+ ctx.clearRect(0,0,w,h);
+ ctx.fillStyle="#182535";
+ ctx.fillRect(0,0,w,h);
+
+ ctx.strokeStyle="#65717e";
+ ctx.lineWidth=4;
+
+ for(let i=-4;i<=4;i++){
+  const px=63+(i*28-center.x)*scale;
+  const pz=63+(i*28-center.z)*scale;
+
+  if(px>-4&&px<w+4){
+   ctx.beginPath();
+   ctx.moveTo(px,0);
+   ctx.lineTo(px,h);
+   ctx.stroke();
+  }
+
+  if(pz>-4&&pz<h+4){
+   ctx.beginPath();
+   ctx.moveTo(0,pz);
+   ctx.lineTo(w,pz);
+   ctx.stroke();
+  }
+ }
+
+ cars.forEach((car,i)=>{
+  const x=63+(car.mesh.position.x-center.x)*scale;
+  const y=63+(car.mesh.position.z-center.z)*scale;
+
+  if(x<2||x>w-2||y<2||y>h-2)return;
+
+  ctx.fillStyle=(driving&&i===activeCar)?"#55e6a5":"#e7eaf0";
+  ctx.fillRect(x-2,y-2,4,4);
+ });
+
+ const target=currentMissionTarget();
+
+ if(target){
+  const x=63+(target.x-center.x)*scale;
+  const y=63+(target.z-center.z)*scale;
+
+  if(x>4&&x<w-4&&y>4&&y<h-4){
+   ctx.fillStyle="#ffd34e";
+   ctx.beginPath();
+   ctx.arc(x,y,4,0,Math.PI*2);
+   ctx.fill();
+  }
+ }
+
+ ctx.fillStyle="#ff365e";
+ ctx.beginPath();
+ ctx.arc(63,63,4,0,Math.PI*2);
+ ctx.fill();
+
+ ctx.strokeStyle="#fff";
+ ctx.lineWidth=1.5;
+ ctx.beginPath();
+ ctx.moveTo(63,63);
+
+ const a=driving?cars[activeCar].heading:heading;
+ ctx.lineTo(63+Math.sin(a)*9,63+Math.cos(a)*9);
+ ctx.stroke();
+}
 
 // CONTROLS
 const keys={
@@ -453,9 +590,7 @@ const mode=document.getElementById("mode");
 const speedText=document.getElementById("speed");
 
 action.addEventListener("click",()=>{
-
  if(!driving){
-
   let nearest=-1;
   let distance=6;
 
@@ -476,9 +611,7 @@ action.addEventListener("click",()=>{
    mode.textContent="DRIVE MODE";
    action.textContent="GET OUT";
   }
-
  }else{
-
   const car=cars[activeCar];
 
   driving=false;
@@ -503,7 +636,6 @@ action.addEventListener("click",()=>{
 const clock=new THREE.Clock();
 
 function updateCamera(target,angle){
-
  const distance=driving?9:7;
  const height=driving?4.5:4;
  const a=angle+yaw;
@@ -519,9 +651,7 @@ function updateCamera(target,angle){
 }
 
 function animateCharacter(dt,move,run){
-
  if(move!==0){
-
   const rate=run?13:8;
   animTime+=dt*rate;
 
@@ -534,9 +664,7 @@ function animateCharacter(dt,move,run){
 
   character.position.y=Math.abs(Math.sin(animTime*2))*(run?.09:.045);
   torso.rotation.x=run?-.08:0;
-
  }else{
-
   leftLeg.rotation.x=THREE.MathUtils.damp(leftLeg.rotation.x,0,9,dt);
   rightLeg.rotation.x=THREE.MathUtils.damp(rightLeg.rotation.x,0,9,dt);
   leftArm.rotation.x=THREE.MathUtils.damp(leftArm.rotation.x,0,9,dt);
@@ -548,13 +676,11 @@ function animateCharacter(dt,move,run){
 }
 
 function frame(){
-
  requestAnimationFrame(frame);
 
  const dt=Math.min(clock.getDelta(),.04);
 
  if(driving){
-
   const car=cars[activeCar];
   const turn=(keys.left?1:0)-(keys.right?1:0);
 
@@ -584,7 +710,6 @@ function frame(){
    Math.round(Math.hypot(car.vx,car.vz)*3.6)+" KM/H";
 
  }else{
-
   const move=(keys.forward?1:0)-(keys.back?1:0);
   const turn=(keys.left?1:0)-(keys.right?1:0);
 
@@ -614,6 +739,14 @@ function frame(){
 
   speedText.textContent=
    Math.round(Math.abs(move)*walkSpeed*3.6)+" KM/H";
+ }
+
+ updateMission();
+
+ mapTimer+=dt;
+ if(mapTimer>.12){
+  drawMiniMap();
+  mapTimer=0;
  }
 
  renderer.render(scene,camera);
