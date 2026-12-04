@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -40,11 +41,11 @@ button.active,button:active{background:#ff315c}
 
 <div id="mission">
 <strong>MISSION 01</strong>
-<span id="missionText">Checkpoint သို့သွားပါ</span>
+<span id="missionText">Johnson House သို့သွားပါ</span>
 </div>
 
 <div id="mapwrap">
-<div id="maptitle">VICE GROVE MAP</div>
+<div id="maptitle">GROVE STREET MAP</div>
 <canvas id="minimap" width="126" height="126"></canvas>
 </div>
 
@@ -77,7 +78,6 @@ function showError(e){
 try{
 
 const THREE=await import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js");
-
 const canvas=document.getElementById("game");
 
 const renderer=new THREE.WebGLRenderer({
@@ -86,14 +86,14 @@ const renderer=new THREE.WebGLRenderer({
  powerPreference:"high-performance"
 });
 
-renderer.setPixelRatio(0.75);
+renderer.setPixelRatio(.75);
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=false;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x8fb6cf);
-scene.fog=new THREE.Fog(0x8fb6cf,65,150);
+scene.fog=new THREE.Fog(0x8fb6cf,75,165);
 
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,250);
 
@@ -135,47 +135,245 @@ function capsule(radius,length,material,x,y,z,parent){
 // GROUND
 cube(500,.3,500,mat(0x386047),0,-.25,0);
 
-// ROADS
+// MAIN CITY ROADS
 for(let i=-4;i<=4;i++){
  const p=i*28;
 
- cube(10,.12,280,mat(0x252a32),p,-.04,0);
- cube(280,.12,10,mat(0x252a32),0,-.035,p);
+ // Central vertical road is replaced by Grove Street.
+ if(i!==0){
+  cube(10,.12,280,mat(0x252a32),p,-.04,0);
+  cube(.45,.2,280,mat(0x92999b),p-5.2,.02,0);
+  cube(.45,.2,280,mat(0x92999b),p+5.2,.02,0);
+ }
 
- cube(.45,.2,280,mat(0x92999b),p-5.2,.02,0);
- cube(.45,.2,280,mat(0x92999b),p+5.2,.02,0);
- cube(280,.2,.45,mat(0x92999b),0,.02,p-5.2);
- cube(280,.2,.45,mat(0x92999b),0,.02,p+5.2);
+ // Leave an opening for the Grove Street roundabout.
+ if(i!==-1){
+  cube(280,.12,10,mat(0x252a32),0,-.035,p);
+  cube(280,.2,.45,mat(0x92999b),0,.02,p-5.2);
+  cube(280,.2,.45,mat(0x92999b),0,.02,p+5.2);
+ }else{
+  cube(70,.12,10,mat(0x252a32),-103,-.035,p);
+  cube(70,.12,10,mat(0x252a32),103,-.035,p);
+ }
 
  for(let n=-5;n<=5;n++){
-  cube(.15,.025,3,basic(0xf4d56b),p,.04,n*25);
-  cube(3,.025,.15,basic(0xf4d56b),n*25,.04,p);
+  if(i!==0){
+   cube(.15,.025,3,basic(0xf4d56b),p,.04,n*25);
+  }
+  if(i!==-1){
+   cube(3,.025,.15,basic(0xf4d56b),n*25,.04,p);
+  }
  }
 }
 
-// BUILDINGS
+// GROVE STREET ROAD
+const roadMat=mat(0x252a32);
+const curbMat=mat(0x92999b);
+const grassMat=mat(0x477447);
+
+// Entrance road
+cube(10,.13,29,roadMat,0,.02,-14.5);
+cube(.45,.2,29,curbMat,-5.2,.05,-14.5);
+cube(.45,.2,29,curbMat,5.2,.05,-14.5);
+
+// Roundabout road
+const roundRoad=new THREE.Mesh(
+ new THREE.CylinderGeometry(15,15,.13,32),
+ roadMat
+);
+roundRoad.position.set(0,.02,-32);
+scene.add(roundRoad);
+
+// Central grassy island
+const island=new THREE.Mesh(
+ new THREE.CylinderGeometry(7.2,7.2,.18,24),
+ grassMat
+);
+island.position.set(0,.12,-32);
+scene.add(island);
+
+// Island curb
+const islandCurb=new THREE.Mesh(
+ new THREE.TorusGeometry(7.35,.22,4,24),
+ curbMat
+);
+islandCurb.rotation.x=Math.PI/2;
+islandCurb.position.set(0,.25,-32);
+scene.add(islandCurb);
+
+// Road markings around the roundabout
+for(let a=0;a<16;a++){
+ const angle=a*Math.PI/8;
+ const x=Math.sin(angle)*11;
+ const z=-32+Math.cos(angle)*11;
+ const mark=cube(1.1,.025,.16,basic(0xf2d477),x,.105,z);
+ mark.rotation.y=angle;
+}
+
+// HOUSE MATERIALS
+const wallCream=mat(0xd0c2a0);
+const wallWhite=mat(0xd8d5c7);
+const wallGreen=mat(0x687d50);
+const wallBrown=mat(0x98745a);
+const roofDark=mat(0x393d3a);
+const windowMat=mat(0x233d4b);
+const glassMat=mat(0x6d9db0);
+const doorMat=mat(0x503b2b);
+const porchMat=mat(0xaaa18b);
+
+// LOW POLY GROVE HOUSE
+function makeHouse(x,z,wall,rotation=0,style=0){
+ const g=new THREE.Group();
+ scene.add(g);
+
+ // Main single-storey house
+ cube(10,4.2,7.5,wall,0,2.1,0,g);
+
+ // Two simple roof slopes
+ const roof1=cube(10.8,.28,4.3,roofDark,0,4.35,-1.85,g);
+ const roof2=cube(10.8,.28,4.3,roofDark,0,4.35,1.85,g);
+ roof1.rotation.x=-.28;
+ roof2.rotation.x=.28;
+
+ // Front door and windows
+ cube(1.15,2.3,.14,doorMat,0,1.15,3.82,g);
+ cube(2.1,1.35,.12,windowMat,-3.1,2.45,3.83,g);
+ cube(2.1,1.35,.12,windowMat,3.1,2.45,3.83,g);
+
+ cube(1.85,1.12,.04,glassMat,-3.1,2.45,3.91,g);
+ cube(1.85,1.12,.04,glassMat,3.1,2.45,3.91,g);
+
+ // Window frames
+ cube(.12,1.5,.1,wallWhite,-4.15,2.45,3.9,g);
+ cube(.12,1.5,.1,wallWhite,-2.05,2.45,3.9,g);
+ cube(.12,1.5,.1,wallWhite,2.05,2.45,3.9,g);
+ cube(.12,1.5,.1,wallWhite,4.15,2.45,3.9,g);
+
+ // Porch
+ cube(5,.18,2.2,porchMat,0,.25,5,g);
+ cube(5,.2,2,roofDark,0,3.55,5,g);
+
+ for(const px of [-2.2,2.2]){
+  cube(.18,3,.18,wallWhite,px,1.7,5.75,g);
+ }
+
+ // Front steps
+ cube(2.3,.18,.7,curbMat,0,.12,6.3,g);
+
+ // Small side window
+ cube(.12,1.2,1.8,windowMat,5.05,2.4,-.8,g);
+
+ // Garage style for one house
+ if(style===1){
+  cube(3.2,2.5,.12,doorMat,3.2,1.35,3.85,g);
+  cube(3.5,.18,.5,roofDark,3.2,2.7,4.1,g);
+ }
+
+ g.position.set(x,0,z);
+ g.rotation.y=rotation;
+ return g;
+}
+
+// THE JOHNSON HOUSE
+makeHouse(0,-12,wallGreen,0,0);
+
+// Grove Street neighbour houses
+makeHouse(-16,-31,wallCream,Math.PI/2,1);
+makeHouse(16,-31,wallWhite,-Math.PI/2,0);
+makeHouse(0,-51,wallBrown,0,1);
+
+// Small front yards
+function yard(x,z,w,d){
+ cube(w,.12,d,mat(0x63814d),x,.02,z);
+}
+yard(0,-5,13,5);
+yard(-16,-23,13,5);
+yard(16,-23,13,5);
+yard(0,-60,13,5);
+
+// Driveways
+cube(5,.1,7,mat(0x777b79),-10,.04,-14);
+cube(5,.1,7,mat(0x777b79),10,.04,-14);
+cube(5,.1,7,mat(0x777b79),-16,.04,-20);
+cube(5,.1,7,mat(0x777b79),16,.04,-20);
+
+// GROVE STREET TREES
+const trunkMat=mat(0x59402c);
+const leafMat=mat(0x285b36);
+
+function makeTree(x,z,size=1){
+ const g=new THREE.Group();
+ scene.add(g);
+ cube(.45*size,2*size,.45*size,trunkMat,0,size,0,g);
+
+ const leaves=new THREE.Mesh(
+  new THREE.ConeGeometry(1.7*size,3.8*size,7),
+  leafMat
+ );
+ leaves.position.y=3.6*size;
+ g.add(leaves);
+ g.position.set(x,0,z);
+}
+
+[
+ [-9,-7], [9,-7], [-25,-31], [25,-31],
+ [-9,-49], [9,-49], [-24,-16], [24,-16]
+].forEach(p=>makeTree(p[0],p[1],.8));
+
+// STREET LAMPS
+const poleMat=mat(0x343b40);
+const lampMat=basic(0xffe6a3);
+
+function makeLamp(x,z){
+ const g=new THREE.Group();
+ scene.add(g);
+ cube(.18,5,.18,poleMat,0,2.5,0,g);
+ cube(1.2,.15,.2,poleMat,.45,4.9,0,g);
+ cube(.5,.2,.45,lampMat,.9,4.75,0,g);
+ g.position.set(x,0,z);
+}
+
+makeLamp(-7,-3);
+makeLamp(7,-3);
+makeLamp(-24,-34);
+makeLamp(24,-34);
+makeLamp(-7,-53);
+makeLamp(7,-53);
+
+// RAILWAY BRIDGE BEHIND GROVE STREET
+const bridgeMat=mat(0x777b78);
+const bridgeDark=mat(0x41494b);
+
+cube(72,1.2,5,bridgeMat,0,7,-62);
+cube(72,.3,.5,bridgeDark,0,7.8,-59.6);
+cube(72,.3,.5,bridgeDark,0,7.8,-64.4);
+
+for(const x of [-29,29]){
+ cube(3,8,5,bridgeMat,x,3,-62);
+}
+
+cube(72,.35,1,bridgeDark,0,8,-62);
+
+// CITY BUILDINGS OUTSIDE GROVE STREET
 const buildingColors=[
  0x586d87,0x806778,0x527073,
  0x9c7b5e,0x47556f,0x777f90,
  0x987e6d,0x52647c
 ];
 
-const windowMat=mat(0x253d50);
-const glassMat=mat(0x6d9db0);
-const roofMat=mat(0x303b4b);
+const cityWindow=mat(0x253d50);
+const cityRoof=mat(0x303b4b);
 
 function makeBuilding(x,z,h,color){
  const group=new THREE.Group();
  scene.add(group);
 
  cube(8,h,8,mat(color),0,h/2,0,group);
- cube(8.2,.25,8.2,roofMat,0,h+.12,0,group);
+ cube(8.2,.25,8.2,cityRoof,0,h+.12,0,group);
 
- cube(5,Math.min(1.7,h/4),.08,windowMat,0,Math.min(5,h/2),4.05,group);
- cube(4.7,Math.min(1.4,h/4),.04,glassMat,0,Math.min(5,h/2),4.11,group);
-
+ cube(5,Math.min(1.7,h/4),.08,cityWindow,0,Math.min(5,h/2),4.05,group);
  cube(1.3,2.3,.12,mat(0x292f39),0,1.15,4.12,group);
- cube(.08,1.4,2.8,windowMat,4.05,4,0,group);
+ cube(.08,1.4,2.8,cityWindow,4.05,4,0,group);
 
  group.position.set(x,0,z);
 }
@@ -183,6 +381,9 @@ function makeBuilding(x,z,h,color){
 for(let x=-3;x<=3;x++){
  for(let z=-3;z<=3;z++){
   if(Math.abs(x)<=1&&Math.abs(z)<=1)continue;
+
+  // Keep the Grove Street district clear.
+  if(Math.abs(x)<=1 && z<=0 && z>=-2)continue;
 
   const bx=x*28-8;
   const bz=z*28+8;
@@ -248,13 +449,10 @@ function makeCar(type,color,x,z,angle){
 
  if(type==="sports"){
   cube(1.7,.12,.3,mat(0x171717),0,1.1,-2.05,g);
-  cube(.12,.45,.12,mat(0x171717),-.65,.88,-2.05,g);
-  cube(.12,.45,.12,mat(0x171717),.65,.88,-2.05,g);
  }
 
  if(type==="taxi"){
   cube(.8,.22,.38,mat(0xf4d34e),0,1.85,-.15,g);
-  cube(.65,.04,.28,mat(0x202020),0,1.98,-.15,g);
  }
 
  for(const wx of [-1.12,1.12]){
@@ -263,7 +461,6 @@ function makeCar(type,color,x,z,angle){
     new THREE.CylinderGeometry(.4,.4,.25,8),
     tireMat
    );
-
    wheel.rotation.z=Math.PI/2;
    wheel.position.set(wx,.42,wz);
    g.add(wheel);
@@ -272,11 +469,9 @@ function makeCar(type,color,x,z,angle){
     new THREE.CylinderGeometry(.19,.19,.27,8),
     wheelHub
    );
-
    hub.rotation.z=Math.PI/2;
    hub.position.set(wx,.42,wz);
    g.add(hub);
-
    wheels.push(wheel);
   }
  }
@@ -297,17 +492,17 @@ function makeCar(type,color,x,z,angle){
 }
 
 const cars=[
- makeCar("sports",0xd91f45,0,-22,0),
- makeCar("sports",0x151515,0,-10,0),
- makeCar("sports",0xffffff,0,10,0),
+ makeCar("sports",0xd91f45,-14,0,Math.PI/2),
+ makeCar("sports",0x151515,14,0,-Math.PI/2),
+ makeCar("sports",0xffffff,-28,0,Math.PI/2),
 
- makeCar("sedan",0xffffff,0,22,0),
- makeCar("sedan",0x151515,-28,0,Math.PI/2),
- makeCar("sedan",0xd91f45,28,0,-Math.PI/2),
+ makeCar("sedan",0xffffff,28,0,-Math.PI/2),
+ makeCar("sedan",0x151515,-28,28,Math.PI/2),
+ makeCar("sedan",0xd91f45,28,28,-Math.PI/2),
 
- makeCar("taxi",0xd91f45,-14,0,Math.PI/2),
- makeCar("taxi",0xffffff,14,0,-Math.PI/2),
- makeCar("taxi",0x151515,28,28,Math.PI/2)
+ makeCar("taxi",0xd91f45,-28,-28,Math.PI/2),
+ makeCar("taxi",0xffffff,28,-28,-Math.PI/2),
+ makeCar("taxi",0x151515,28,56,Math.PI/2)
 ];
 
 // PLAYER
@@ -360,7 +555,7 @@ cube(.3,.17,.48,shoes,0,-.82,.08,rightLeg);
 
 player.position.set(3.2,0,8);
 
-// MINI MAP + MISSION SYSTEM
+// MINI MAP AND MISSION
 const missionText=document.getElementById("missionText");
 const mapCanvas=document.getElementById("minimap");
 const mapCtx=mapCanvas.getContext("2d");
@@ -368,7 +563,7 @@ const mapCtx=mapCanvas.getContext("2d");
 let missionStage=0;
 
 const missionCheckpoints=[
- {x:0,z:-22},
+ {x:0,z:-5},
  {x:-56,z:56}
 ];
 
@@ -378,7 +573,7 @@ const missionMarker=new THREE.Mesh(
 );
 
 missionMarker.rotation.x=Math.PI/2;
-missionMarker.position.set(0,.18,-22);
+missionMarker.position.set(0,.25,-5);
 scene.add(missionMarker);
 
 let mapTimer=0;
@@ -401,9 +596,7 @@ function updateMission(){
 
  if(missionStage===1 && driving){
   missionStage=2;
-  missionMarker.position.set(
-   missionCheckpoints[1].x,.18,missionCheckpoints[1].z
-  );
+  missionMarker.position.set(-56,.25,56);
   missionText.textContent="Drop-off checkpoint ကို ကားမောင်းပါ";
  }
 
@@ -434,25 +627,77 @@ function drawMiniMap(){
  ctx.strokeStyle="#65717e";
  ctx.lineWidth=4;
 
+ // City grid
  for(let i=-4;i<=4;i++){
-  const px=63+(i*28-center.x)*scale;
-  const pz=63+(i*28-center.z)*scale;
+  const p=i*28;
 
-  if(px>-4&&px<w+4){
-   ctx.beginPath();
-   ctx.moveTo(px,0);
-   ctx.lineTo(px,h);
-   ctx.stroke();
+  if(i!==0){
+   const px=63+(p-center.x)*scale;
+   if(px>-4&&px<w+4){
+    ctx.beginPath();
+    ctx.moveTo(px,0);
+    ctx.lineTo(px,h);
+    ctx.stroke();
+   }
   }
 
-  if(pz>-4&&pz<h+4){
-   ctx.beginPath();
-   ctx.moveTo(0,pz);
-   ctx.lineTo(w,pz);
-   ctx.stroke();
+  if(i!==-1){
+   const pz=63+(p-center.z)*scale;
+   if(pz>-4&&pz<h+4){
+    ctx.beginPath();
+    ctx.moveTo(0,pz);
+    ctx.lineTo(w,pz);
+    ctx.stroke();
+   }
   }
  }
 
+ // Grove Street entrance and roundabout
+ const gx=63-center.x*scale;
+ const gz=63+(-14-center.z)*scale;
+
+ ctx.strokeStyle="#89949b";
+ ctx.lineWidth=6;
+ ctx.beginPath();
+ ctx.moveTo(gx,gz+14*scale);
+ ctx.lineTo(gx,gz-18*scale);
+ ctx.stroke();
+
+ ctx.beginPath();
+ ctx.arc(
+  63-center.x*scale,
+  63+(-32-center.z)*scale,
+  15*scale,
+  0,Math.PI*2
+ );
+ ctx.stroke();
+
+ // Central island
+ ctx.fillStyle="#477447";
+ ctx.beginPath();
+ ctx.arc(
+  63-center.x*scale,
+  63+(-32-center.z)*scale,
+  7.2*scale,
+  0,Math.PI*2
+ );
+ ctx.fill();
+
+ // Houses
+ const houses=[
+  [0,-12],[-16,-31],[16,-31],[0,-51]
+ ];
+
+ ctx.fillStyle="#c6a987";
+ houses.forEach(p=>{
+  const x=63+(p[0]-center.x)*scale;
+  const y=63+(p[1]-center.z)*scale;
+  if(x>2&&x<w-2&&y>2&&y<h-2){
+   ctx.fillRect(x-3,y-3,6,6);
+  }
+ });
+
+ // Cars
  cars.forEach((car,i)=>{
   const x=63+(car.mesh.position.x-center.x)*scale;
   const y=63+(car.mesh.position.z-center.z)*scale;
@@ -477,6 +722,7 @@ function drawMiniMap(){
   }
  }
 
+ // Player marker
  ctx.fillStyle="#ff365e";
  ctx.beginPath();
  ctx.arc(63,63,4,0,Math.PI*2);
@@ -560,212 +806,4 @@ window.addEventListener("keydown",e=>{
  if(e.key==="ArrowLeft"||e.key==="a")keys.left=true;
  if(e.key==="ArrowRight"||e.key==="d")keys.right=true;
  if(e.key==="ArrowUp"||e.key==="w")keys.forward=true;
- if(e.key==="ArrowDown"||e.key==="s")keys.back=true;
- if(e.key==="Shift")keys.run=true;
- if(e.code==="Space")jump();
-});
-
-window.addEventListener("keyup",e=>{
- if(e.key==="ArrowLeft"||e.key==="a")keys.left=false;
- if(e.key==="ArrowRight"||e.key==="d")keys.right=false;
- if(e.key==="ArrowUp"||e.key==="w")keys.forward=false;
- if(e.key==="ArrowDown"||e.key==="s")keys.back=false;
- if(e.key==="Shift")keys.run=false;
-});
-
-function jump(){
- if(!driving&&onGround){
-  jumpVelocity=7;
-  onGround=false;
- }
-}
-
-document.getElementById("jump").addEventListener("pointerdown",e=>{
- e.preventDefault();
- jump();
-});
-
-const action=document.getElementById("action");
-const mode=document.getElementById("mode");
-const speedText=document.getElementById("speed");
-
-action.addEventListener("click",()=>{
- if(!driving){
-  let nearest=-1;
-  let distance=6;
-
-  cars.forEach((car,i)=>{
-   const d=player.position.distanceTo(car.mesh.position);
-
-   if(d<distance){
-    distance=d;
-    nearest=i;
-   }
-  });
-
-  if(nearest>=0){
-   activeCar=nearest;
-   driving=true;
-   player.visible=false;
-   yaw=0;
-   mode.textContent="DRIVE MODE";
-   action.textContent="GET OUT";
-  }
- }else{
-  const car=cars[activeCar];
-
-  driving=false;
-  player.visible=true;
-
-  player.position.set(
-   car.mesh.position.x+Math.cos(car.heading)*3,
-   0,
-   car.mesh.position.z-Math.sin(car.heading)*3
-  );
-
-  heading=car.heading;
-  car.speed=0;
-  car.vx=0;
-  car.vz=0;
-
-  mode.textContent="WALK MODE";
-  action.textContent="GET IN CAR";
- }
-});
-
-const clock=new THREE.Clock();
-
-function updateCamera(target,angle){
- const distance=driving?9:7;
- const height=driving?4.5:4;
- const a=angle+yaw;
-
- const desired=new THREE.Vector3(
-  target.x-Math.sin(a)*distance,
-  target.y+height+pitch*5,
-  target.z-Math.cos(a)*distance
- );
-
- camera.position.lerp(desired,.12);
- camera.lookAt(target.x,target.y+1.1,target.z);
-}
-
-function animateCharacter(dt,move,run){
- if(move!==0){
-  const rate=run?13:8;
-  animTime+=dt*rate;
-
-  const swing=Math.sin(animTime)*(run?.85:.55);
-
-  leftLeg.rotation.x=swing;
-  rightLeg.rotation.x=-swing;
-  leftArm.rotation.x=-swing*.8;
-  rightArm.rotation.x=swing*.8;
-
-  character.position.y=Math.abs(Math.sin(animTime*2))*(run?.09:.045);
-  torso.rotation.x=run?-.08:0;
- }else{
-  leftLeg.rotation.x=THREE.MathUtils.damp(leftLeg.rotation.x,0,9,dt);
-  rightLeg.rotation.x=THREE.MathUtils.damp(rightLeg.rotation.x,0,9,dt);
-  leftArm.rotation.x=THREE.MathUtils.damp(leftArm.rotation.x,0,9,dt);
-  rightArm.rotation.x=THREE.MathUtils.damp(rightArm.rotation.x,0,9,dt);
-
-  character.position.y=THREE.MathUtils.damp(character.position.y,0,9,dt);
-  torso.rotation.x=0;
- }
-}
-
-function frame(){
- requestAnimationFrame(frame);
-
- const dt=Math.min(clock.getDelta(),.04);
-
- if(driving){
-  const car=cars[activeCar];
-  const turn=(keys.left?1:0)-(keys.right?1:0);
-
-  if(keys.forward)car.speed=Math.min(car.speed+25*dt,38);
-  else if(keys.back)car.speed=Math.max(car.speed-40*dt,-10);
-  else car.speed*=Math.pow(.985,dt*60);
-
-  car.heading+=turn*dt*(1+Math.abs(car.speed)*.025)*(car.speed<0?-1:1);
-
-  const targetVX=Math.sin(car.heading)*car.speed;
-  const targetVZ=Math.cos(car.heading)*car.speed;
-
-  car.vx+=(targetVX-car.vx)*(1-Math.exp(-8*dt));
-  car.vz+=(targetVZ-car.vz)*(1-Math.exp(-8*dt));
-
-  car.mesh.position.x+=car.vx*dt;
-  car.mesh.position.z+=car.vz*dt;
-  car.mesh.rotation.y=car.heading;
-
-  car.wheels.forEach(w=>{
-   w.rotation.x+=car.speed*dt*1.8;
-  });
-
-  updateCamera(car.mesh.position,car.heading);
-
-  speedText.textContent=
-   Math.round(Math.hypot(car.vx,car.vz)*3.6)+" KM/H";
-
- }else{
-  const move=(keys.forward?1:0)-(keys.back?1:0);
-  const turn=(keys.left?1:0)-(keys.right?1:0);
-
-  const running=keys.run&&move>0;
-  const walkSpeed=running?10:5.5;
-
-  heading+=turn*dt*2.5;
-
-  player.position.x+=Math.sin(heading)*move*walkSpeed*dt;
-  player.position.z+=Math.cos(heading)*move*walkSpeed*dt;
-  player.rotation.y=heading;
-
-  animateCharacter(dt,move,running);
-
-  if(!onGround){
-   jumpVelocity-=18*dt;
-   player.position.y+=jumpVelocity*dt;
-
-   if(player.position.y<=0){
-    player.position.y=0;
-    jumpVelocity=0;
-    onGround=true;
-   }
-  }
-
-  updateCamera(player.position,heading);
-
-  speedText.textContent=
-   Math.round(Math.abs(move)*walkSpeed*3.6)+" KM/H";
- }
-
- updateMission();
-
- mapTimer+=dt;
- if(mapTimer>.12){
-  drawMiniMap();
-  mapTimer=0;
- }
-
- renderer.render(scene,camera);
-}
-
-camera.position.set(0,5,-8);
-frame();
-
-window.addEventListener("resize",()=>{
- camera.aspect=innerWidth/innerHeight;
- camera.updateProjectionMatrix();
- renderer.setSize(innerWidth,innerHeight);
-});
-
-}catch(error){
- showError(error);
-}
-
-</script>
-</body>
- </html>
-
+ if(e.key==="ArrowDown"||e.key==
