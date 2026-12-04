@@ -12,8 +12,10 @@ canvas{display:block}
 #hud{position:fixed;inset:0;pointer-events:none;color:white}
 #logo{position:absolute;top:15px;left:15px;font-size:19px;font-weight:900;color:#a8e77c;text-shadow:2px 2px #111;letter-spacing:2px}
 #mission{position:absolute;top:48px;left:15px;background:#111d;padding:9px 12px;border-left:3px solid #a8e77c;font-size:12px;max-width:230px;line-height:1.6}
+#clock{position:absolute;top:15px;left:50%;transform:translateX(-50%);background:#111b;border:1px solid #ffffff55;padding:7px 12px;border-radius:8px;font-size:14px;font-weight:bold}
+#weatherLabel{position:absolute;top:48px;left:50%;transform:translateX(-50%);font-size:10px;color:#ddd;text-shadow:1px 1px #000}
 #speed{position:absolute;right:15px;bottom:22px;font-size:23px;font-weight:bold;text-shadow:2px 2px #111}
-#map{position:absolute;right:14px;top:14px;width:105px;height:105px;border:2px solid #ddd;border-radius:50%;background:#17221b;opacity:.9}
+#map{position:absolute;right:14px;top:14px;width:105px;height:105px;border:2px solid #ddd;border-radius:50%;background:#17221b;opacity:.95;overflow:hidden}
 #map canvas{width:100%;height:100%;border-radius:50%}
 #status{position:absolute;right:14px;top:128px;width:150px;text-align:right;text-shadow:2px 2px 2px #000}
 #money{color:#83f35d;font-size:19px;font-weight:900;margin-bottom:5px}
@@ -37,9 +39,12 @@ canvas{display:block}
 </style>
 </head>
 <body>
+
 <div id="hud">
  <div id="logo">VICE GROVE</div>
  <div id="mission">မစ်ရှင် ၀၁<br>အစိမ်းရောင်အိမ်ကို သွားပါ။</div>
+ <div id="clock">08:00 AM</div>
+ <div id="weatherLabel">CLEAR SKY</div>
  <div id="map"><canvas id="mapCanvas" width="160" height="160"></canvas></div>
  <div id="status">
   <div id="money">Ks0000000</div>
@@ -68,13 +73,15 @@ canvas{display:block}
 try {
 const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bb7c0);
-scene.fog = new THREE.Fog(0x9bb7c0,100,260);
+const scene=new THREE.Scene();
+const daySky=new THREE.Color(0x9bb7c0);
+const sunsetSky=new THREE.Color(0xe28b65);
+const nightSky=new THREE.Color(0x101a35);
+scene.background=daySky.clone();
+scene.fog=new THREE.Fog(daySky.clone(),100,260);
 
-const camera = new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,450);
-
-const renderer = new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance"});
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,450);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance"});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,1));
 renderer.shadowMap.enabled=false;
@@ -83,10 +90,14 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.15;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xd8eaff,0x59604b,2));
+const hemi=new THREE.HemisphereLight(0xd8eaff,0x59604b,2);
+scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe2b3,2);
 sun.position.set(-40,80,30);
 scene.add(sun);
+const moon=new THREE.DirectionalLight(0x8ca9ff,0);
+moon.position.set(30,60,-40);
+scene.add(moon);
 
 const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
 const groundMat=mat(0x66765a);
@@ -107,15 +118,21 @@ const blackMat=mat(0x202327);
 
 function box(w,h,d,material,x,y,z,parent=scene){
  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),typeof material==="number"?mat(material):material);
- m.position.set(x,y,z);parent.add(m);return m;
+ m.position.set(x,y,z);
+ parent.add(m);
+ return m;
 }
 function cylinder(rt,rb,h,material,x,y,z,parent=scene,segments=10){
  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),typeof material==="number"?mat(material):material);
- m.position.set(x,y,z);parent.add(m);return m;
+ m.position.set(x,y,z);
+ parent.add(m);
+ return m;
 }
 function sphere(r,material,x,y,z,parent=scene){
  const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
- m.position.set(x,y,z);parent.add(m);return m;
+ m.position.set(x,y,z);
+ parent.add(m);
+ return m;
 }
 function road(x,z,w,d){
  box(w,.12,d,roadMat,x,.02,z);
@@ -137,7 +154,7 @@ scene.add(curve);
 cylinder(8,8,.12,greenMat,0,.05,-42);
 cylinder(5.5,5.5,.15,mat(0x7d9160),0,.12,-42);
 
-// Improved houses
+// Houses
 function makeHouse(x,z,color,rotation=0,green=false){
  const g=new THREE.Group();
  g.position.set(x,0,z);
@@ -150,26 +167,22 @@ function makeHouse(x,z,color,rotation=0,green=false){
  box(10,4.2,8,wall,0,2.1,0,g);
  box(10.5,.35,8.5,roofMat,0,4.35,0,g);
 
- // Roof details
  const roofLeft=box(5.5,.25,9,roofMat,-2.5,4.65,0,g);
  roofLeft.rotation.z=-.12;
  const roofRight=box(5.5,.25,9,roofMat,2.5,4.65,0,g);
  roofRight.rotation.z=.12;
 
- // Front door and porch
  box(2.1,2.5,.18,doorMat,0,1.25,4.08,g);
  box(.12,2.55,.2,trim,-1.12,1.27,4.1,g);
  box(.12,2.55,.2,trim,1.12,1.27,4.1,g);
  box(2.6,.18,1.5,trim,0,.18,4.65,g);
 
- // Windows with frames
  for(const wx of [-3,3]){
   box(2.05,1.65,.18,trim,wx,2.45,4.1,g);
   box(1.7,1.32,.08,glassMat,wx,2.45,4.22,g);
   box(.08,1.45,.08,trim,wx,2.45,4.28,g);
   box(1.8,.08,.08,trim,wx,2.45,4.28,g);
  }
- // Foundation
  box(10.2,.3,8.2,mat(0x77746b),0,.15,0,g);
  return g;
 }
@@ -183,7 +196,7 @@ makeHouse(30,12,0xbcae94,-Math.PI/2);
 makeHouse(-30,-75,0xb4a58c,Math.PI/2);
 makeHouse(30,-75,0xc0b39b,-Math.PI/2);
 
-// Distant buildings with windows
+// Distant buildings
 const buildingColors=[0x8e8b7b,0x9b927e,0x777e79,0xa99b86];
 for(let i=0;i<42;i++){
  const x=(Math.random()-.5)*230;
@@ -216,17 +229,43 @@ for(let i=0;i<30;i++){
 }
 
 // Street lights
-for(let z=-10;z>-95;z-=18){
- for(const x of [-9,9]){
-  cylinder(.12,.16,6,0x303333,x,3,z);
-  box(2,.12,.25,0x303333,x+(x<0?1:-1),6,z);
-  box(.6,.15,.45,0xf5df9b,x+(x<0?1.8:-1.8),5.9,z);
- }
+const bulbMat=new THREE.MeshStandardMaterial({
+ color:0xffe6a1,
+ emissive:0xffc45c,
+ emissiveIntensity:0
+});
+const streetLights=[];
+
+function makeStreetLight(x,z){
+ const poleMat=mat(0x303333);
+ cylinder(.12,.16,6,poleMat,x,3,z);
+ box(2,.12,.25,poleMat,x+(x<0?1:-1),6,z);
+
+ const lx=x+(x<0?1.8:-1.8);
+ const bulb=box(.6,.15,.45,bulbMat,lx,5.9,z);
+
+ // Keep only a small number of light sources for mobile performance
+ const glow=new THREE.PointLight(0xffd38a,0,12,2);
+ glow.position.set(lx,5.5,z);
+ scene.add(glow);
+
+ streetLights.push({bulb,glow});
+}
+
+// Along Grove Street and the nearby main road
+for(let z=-5;z>=-145;z-=18){
+ makeStreetLight(-9,z);
+ makeStreetLight(9,z);
+}
+for(let x=-90;x<=90;x+=30){
+ makeStreetLight(x,-4);
 }
 
 // Railway bridge
 box(75,1.2,7,0x55585a,0,9,-79);
-for(let x=-35;x<=35;x+=10)box(1.2,9,1.2,0x55585a,x,4.5,-79);
+for(let x=-35;x<=35;x+=10){
+ box(1.2,9,1.2,0x55585a,x,4.5,-79);
+}
 box(75,.5,1,0x333638,0,9.8,-75.5);
 box(75,.5,1,0x333638,0,9.8,-82.5);
 
@@ -262,16 +301,14 @@ const cars=[
  makeCar(-15,-72,0x292d35)
 ];
 
-// Improved human character with proper limb pivots
+// Player
 const player=new THREE.Group();
 scene.add(player);
-
 const hips=new THREE.Group();
 hips.position.y=.95;
 player.add(hips);
-
-// Jeans waist and torso
 box(.66,.34,.36,pantsMat,0,-.02,0,hips);
+
 const torso=new THREE.Group();
 torso.position.y=.22;
 hips.add(torso);
@@ -279,9 +316,8 @@ box(.78,.88,.43,shirtMat,0,.48,0,torso);
 box(.82,.18,.45,shirtShade,0,.12,0,torso);
 sphere(.17,shirtMat,-.39,.76,0,torso);
 sphere(.17,shirtMat,.39,.76,0,torso);
-
-// Neck and head
 cylinder(.13,.14,.2,skinMat,0,1.02,0,torso);
+
 const head=new THREE.Group();
 head.position.set(0,1.28,0);
 torso.add(head);
@@ -289,12 +325,10 @@ sphere(.31,skinMat,0,0,0,head);
 sphere(.32,hairMat,0,.17,-.025,head);
 box(.57,.13,.43,hairMat,0,.21,0,head);
 box(.48,.08,.12,hairMat,0,.27,.12,head);
-// Face details facing the character's forward direction
 sphere(.035,blackMat,-.105,.025,.285,head);
 sphere(.035,blackMat,.105,.025,.285,head);
 box(.12,.035,.025,blackMat,0,-.105,.3,head);
 
-// Arms with shoulder pivots
 function makeArm(x){
  const pivot=new THREE.Group();
  pivot.position.set(x,.82,0);
@@ -307,7 +341,6 @@ function makeArm(x){
 const leftArm=makeArm(-.48);
 const rightArm=makeArm(.48);
 
-// Legs with hip pivots
 function makeLeg(x){
  const pivot=new THREE.Group();
  pivot.position.set(x,-.12,0);
@@ -320,10 +353,9 @@ function makeLeg(x){
 }
 const leftLeg=makeLeg(-.22);
 const rightLeg=makeLeg(.22);
-
 player.position.set(0,0,8);
 
-// Controls and game state
+// Controls
 const keys={up:false,down:false,left:false,right:false};
 let joystick={x:0,y:0};
 let inCar=false,currentCar=null,speed=0,yaw=0;
@@ -344,18 +376,23 @@ joystickEl.addEventListener("pointermove",e=>{
 });
 function resetJoy(){
  joyPointer=null;
- joystick.x=0;joystick.y=0;
+ joystick.x=0;
+ joystick.y=0;
  stick.style.left="39px";
  stick.style.top="39px";
 }
 joystickEl.addEventListener("pointerup",resetJoy);
 joystickEl.addEventListener("pointercancel",resetJoy);
+
 function updateJoy(e){
  const r=joystickEl.getBoundingClientRect();
  let dx=e.clientX-(r.left+r.width/2);
  let dy=e.clientY-(r.top+r.height/2);
  const len=Math.hypot(dx,dy),max=43;
- if(len>max){dx=dx/len*max;dy=dy/len*max}
+ if(len>max){
+  dx=dx/len*max;
+  dy=dy/len*max;
+ }
  joystick.x=dx/max;
  joystick.y=dy/max;
  stick.style.left=(39+dx)+"px";
@@ -365,7 +402,9 @@ function updateJoy(e){
 function bindHold(id,key){
  const el=document.getElementById(id);
  el.addEventListener("pointerdown",e=>{
-  e.preventDefault();keys[key]=true;el.setPointerCapture(e.pointerId);
+  e.preventDefault();
+  keys[key]=true;
+  el.setPointerCapture(e.pointerId);
  });
  const stop=()=>keys[key]=false;
  el.addEventListener("pointerup",stop);
@@ -378,17 +417,24 @@ bindHold("left","left");
 bindHold("right","right");
 
 document.getElementById("jump").addEventListener("pointerdown",()=>{
- if(!inCar&&!jumping){jumpVelocity=7;jumping=true}
+ if(!inCar&&!jumping){
+  jumpVelocity=7;
+  jumping=true;
+ }
 });
 
 function nearestCar(){
  let best=null,dist=5;
  for(const c of cars){
   const d=player.position.distanceTo(c.position);
-  if(d<dist){dist=d;best=c}
+  if(d<dist){
+   dist=d;
+   best=c;
+  }
  }
  return best;
 }
+
 function enterExit(){
  if(!inCar){
   const c=nearestCar();
@@ -427,7 +473,10 @@ window.addEventListener("keydown",e=>{
  if(e.key==="a"||e.key==="ArrowLeft")keys.left=true;
  if(e.key==="d"||e.key==="ArrowRight")keys.right=true;
  if(e.key==="e")enterExit();
- if(e.key===" "&&!inCar&&!jumping){jumpVelocity=7;jumping=true}
+ if(e.key===" "&&!inCar&&!jumping){
+  jumpVelocity=7;
+  jumping=true;
+ }
 });
 window.addEventListener("keyup",e=>{
  if(["w","ArrowUp"].includes(e.key))keys.up=false;
@@ -440,7 +489,8 @@ window.addEventListener("keyup",e=>{
 let dragging=false,lastX=0;
 renderer.domElement.addEventListener("pointerdown",e=>{
  if(e.clientY>innerHeight-160)return;
- dragging=true;lastX=e.clientX;
+ dragging=true;
+ lastX=e.clientX;
 });
 window.addEventListener("pointerup",()=>dragging=false);
 window.addEventListener("pointermove",e=>{
@@ -450,140 +500,155 @@ window.addEventListener("pointermove",e=>{
  }
 });
 
-// Minimap
+// Moving Minimap
 const mapCanvas=document.getElementById("mapCanvas");
 const mctx=mapCanvas.getContext("2d");
+const mapScale=1.35;
+
 function drawMap(){
+ const p=inCar&&currentCar?currentCar.position:player.position;
+ const center=80;
+
+ function mapX(x){return center+(x-p.x)*mapScale}
+ function mapY(z){return center+(z-p.z)*mapScale}
+
  mctx.clearRect(0,0,160,160);
- mctx.fillStyle="#253326";mctx.fillRect(0,0,160,160);
- mctx.strokeStyle="#8b8b80";mctx.lineWidth=7;
- mctx.beginPath();
- mctx.moveTo(80,0);mctx.lineTo(80,160);
- mctx.moveTo(0,80);mctx.lineTo(160,80);
- mctx.stroke();
+ mctx.fillStyle="#253326";
+ mctx.fillRect(0,0,160,160);
+
+ // Grid roads follow player position
+ mctx.strokeStyle="#85877e";
+ mctx.lineWidth=7;
+
+ for(let i=-6;i<=6;i++){
+  const roadPos=i*42;
+
+  mctx.beginPath();
+  mctx.moveTo(mapX(roadPos),mapY(-260));
+  mctx.lineTo(mapX(roadPos),mapY(260));
+  mctx.stroke();
+
+  mctx.beginPath();
+  mctx.moveTo(mapX(-260),mapY(roadPos));
+  mctx.lineTo(mapX(260),mapY(roadPos));
+  mctx.stroke();
+ }
+
+ // Grove Street roundabout
  mctx.fillStyle="#87956a";
- mctx.beginPath();mctx.arc(80,45,20,0,Math.PI*2);mctx.fill();
- const p=inCar?currentCar.position:player.position;
- const mx=80+p.x*.65,my=80+p.z*.65;
- mctx.fillStyle="#fff";
- mctx.beginPath();mctx.arc(mx,my,5,0,Math.PI*2);mctx.fill();
+ mctx.beginPath();
+ mctx.arc(mapX(0),mapY(-42),9,0,Math.PI*2);
+ mctx.fill();
+
+ // House blocks
+ mctx.fillStyle="#566c48";
+ const houses=[
+  [0,-10],[-17,-34],[17,-34],[0,-57],
+  [-30,12],[30,12],[-30,-75],[30,-75]
+ ];
+ for(const h of houses){
+  const x=mapX(h[0]),y=mapY(h[1]);
+  if(x>-15&&x<175&&y>-15&&y<175){
+   mctx.fillRect(x-5,y-5,10,10);
+  }
+ }
+
+ // Cars appear on the moving map
+ for(const c of cars){
+  const x=mapX(c.position.x);
+  const y=mapY(c.position.z);
+  if(x>0&&x<160&&y>0&&y<160){
+   mctx.fillStyle="#e8b34b";
+   mctx.fillRect(x-3,y-3,6,6);
+  }
+ }
+
+ // Player stays in the center
+ mctx.fillStyle="#ffffff";
+ mctx.beginPath();
+ mctx.arc(center,center,5,0,Math.PI*2);
+ mctx.fill();
+ mctx.strokeStyle="#a8e77c";
+ mctx.lineWidth=2;
+ mctx.stroke();
 }
 
-// Game loop
+// Day and Night
+const DAY_LENGTH=240;
+let gameTime=8/24;
+const clockLabel=document.getElementById("clock");
+const weatherLabel=document.getElementById("weatherLabel");
+
+function updateDayNight(dt){
+ gameTime=(gameTime+dt/DAY_LENGTH)%1;
+
+ const hour=gameTime*24;
+ const minute=Math.floor((gameTime*1440)%60);
+ const h24=Math.floor(hour);
+ const isPM=h24>=12;
+ const h12=(h24%12)||12;
+
+ clockLabel.textContent=
+  String(h12).padStart(2,"0")+":"+
+  String(minute).padStart(2,"0")+" "+
+  (isPM?"PM":"AM");
+
+ const daylight=Math.max(0,Math.sin((gameTime-.25)*Math.PI*2));
+ const sunPower=Math.pow(daylight,.65);
+
+ let skyColor;
+ if(hour>=5&&hour<8){
+  const t=(hour-5)/3;
+  skyColor=nightSky.clone().lerp(sunsetSky,t).lerp(daySky,Math.max(0,(t-.45)/.55));
+ }else if(hour>=16&&hour<20){
+  const t=(hour-16)/4;
+  skyColor=daySky.clone().lerp(sunsetSky,t).lerp(nightSky,Math.max(0,(t-.55)/.45));
+ }else if(hour>=8&&hour<16){
+  skyColor=daySky.clone();
+ }else{
+  skyColor=nightSky.clone();
+ }
+
+ scene.background.copy(skyColor);
+ scene.fog.color.copy(skyColor);
+
+ hemi.intensity=.22+sunPower*1.85;
+ sun.intensity=.04+sunPower*2.15;
+ moon.intensity=.12+(1-sunPower)*.48;
+
+ if(hour>=16&&hour<20){
+  sun.color.set(0xffa36b);
+ }else if(hour>=5&&hour<8){
+  sun.color.set(0xffc18a);
+ }else{
+  sun.color.set(0xffe2b3);
+ }
+
+ sun.position.set(
+  Math.cos(gameTime*Math.PI*2)*80,
+  10+daylight*100,
+  Math.sin(gameTime*Math.PI*2)*60
+ );
+
+ // Lamps illuminate after dark
+ const nightAmount=1-sunPower;
+ bulbMat.emissiveIntensity=nightAmount*2.2;
+ bulbMat.color.setHex(nightAmount>.4?0xffe6a1:0x777777);
+
+ for(const lamp of streetLights){
+  lamp.glow.intensity=nightAmount*1.8;
+ }
+
+ renderer.toneMappingExposure=.85+sunPower*.35;
+ weatherLabel.textContent=nightAmount>.65?"NIGHT SKY":"CLEAR SKY";
+}
+
+// Main game loop
 const clock=new THREE.Clock();
+
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  animTime+=dt*8;
 
- if(!inCar){
-  const moveX=joystick.x;
-  const moveY=joystick.y;
-  const moving=Math.hypot(moveX,moveY)>.12;
-
-  if(moving){
-   // Up on joystick = forward, down = backward
-   const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
-   const side=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
-   const dir=forward.clone().multiplyScalar(-moveY)
-    .addScaledVector(side,moveX).normalize();
-
-   player.position.addScaledVector(dir,dt*5.2);
-   player.rotation.y=Math.atan2(dir.x,dir.z);
-
-   const swing=Math.sin(animTime)*.65;
-   leftLeg.rotation.x=swing;
-   rightLeg.rotation.x=-swing;
-   leftArm.rotation.x=-swing*.65;
-   rightArm.rotation.x=swing*.65;
-  }else{
-   leftLeg.rotation.x=0;
-   rightLeg.rotation.x=0;
-   leftArm.rotation.x=0;
-   rightArm.rotation.x=0;
-  }
-
-  if(jumping||player.position.y>0){
-   player.position.y+=jumpVelocity*dt;
-   jumpVelocity-=18*dt;
-   if(player.position.y<=0){
-    player.position.y=0;
-    jumpVelocity=0;
-    jumping=false;
-   }
-  }
-
-  player.position.x=THREE.MathUtils.clamp(player.position.x,-110,110);
-  player.position.z=THREE.MathUtils.clamp(player.position.z,-220,220);
-
- }else if(currentCar){
-  if(keys.up)speed=Math.min(speed+22*dt,34);
-  else if(keys.down)speed=Math.max(speed-30*dt,-10);
-  else speed*=Math.pow(.94,dt*60);
-
-  if(keys.left)currentCar.rotation.y+=dt*(speed>=0?1:-1)*1.8;
-  if(keys.right)currentCar.rotation.y-=dt*(speed>=0?1:-1)*1.8;
-
-  const dir=new THREE.Vector3(
-   -Math.sin(currentCar.rotation.y),0,-Math.cos(currentCar.rotation.y)
-  );
-  currentCar.position.addScaledVector(dir,speed*dt);
- }
-
- // Camera now stays behind the player
- const target=inCar&&currentCar?currentCar.position:player.position;
- const angle=inCar&&currentCar?currentCar.rotation.y:yaw;
- const camDistance=inCar?10:9;
- const camHeight=inCar?5:5.5;
-
- const desired=new THREE.Vector3(
-  target.x+Math.sin(angle)*camDistance,
-  target.y+camHeight,
-  target.z+Math.cos(angle)*camDistance
- );
- camera.position.lerp(desired,1-Math.pow(.001,dt));
- camera.lookAt(target.x,target.y+1.35,target.z);
-
- document.getElementById("speed").textContent=
-  Math.round(Math.abs(speed)*3.6)+" KM/H";
-
- // ENTER only near a car
- const near=nearestCar();
- const enterButton=document.getElementById("enter");
- if(inCar){
-  enterButton.style.display="block";
-  enterButton.textContent="EXIT";
- }else if(near){
-  enterButton.style.display="block";
-  enterButton.textContent="ENTER";
- }else{
-  enterButton.style.display="none";
- }
-
- if(mission===0&&player.position.distanceTo(new THREE.Vector3(0,0,-10))<8){
-  mission=1;
-  document.getElementById("mission").innerHTML="မစ်ရှင် ၀၁<br>ကားတစ်စီးနားကို သွားပါ။";
- }
-
- drawMap();
- renderer.render(scene,camera);
-}
-animate();
-
-window.addEventListener("resize",()=>{
- camera.aspect=innerWidth/innerHeight;
- camera.updateProjectionMatrix();
- renderer.setSize(innerWidth,innerHeight);
- renderer.setPixelRatio(Math.min(devicePixelRatio,1));
-});
-
-}catch(err){
- const el=document.getElementById("error");
- el.style.display="block";
- el.textContent="GAME ERROR\n\n"+err.message+"\n\nအင်တာနက်စစ်ပြီး ပြန်ဖွင့်ပါ။";
- console.error(err);
-}
-</script>
-</body>
- </html>
- 
+ upda
