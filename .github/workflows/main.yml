@@ -20,28 +20,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Extract Project
         run: |
-          mkdir project
-          unzip -q VICE_GROVE_3D_Android_Prototype.zip -d project
-
-      - name: Install Gradle
-        run: |
-          curl -L https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
-          unzip -q /tmp/gradle.zip -d /tmp
+          mkdir -p project
+          unzip -o VICE_GROVE_3D_Android_Prototype.zip -d project
 
       - name: Build APK
         run: |
-          cd project
-          /tmp/gradle-8.9/bin/gradle assembleDebug
+          PROJECT=$(find project -type f \( -name settings.gradle.kts -o -name settings.gradle \) | head -n 1)
+          test -n "$PROJECT"
+          cd "$(dirname "$PROJECT")"
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: VICE-GROVE-3D-APK
-          path: project/app/build/outputs/apk/debug/app-debug.apk
+          path: project/**/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          
+
