@@ -1,0 +1,11 @@
+{
+  "name": "VICE GROVE 3D",
+  "short_name": "VICE GROVE",
+  "start_url": "/VICE-GROVE-3D-/",
+  "scope": "/VICE-GROVE-3D-/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#101820",
+  "theme_color": "#b51f2a"
+}
+
