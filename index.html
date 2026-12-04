@@ -1,809 +1,589 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="my">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>VICE GROVE 3D</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8fb6cf;font-family:Arial;color:white;touch-action:none}
-canvas{display:block;width:100%;height:100%}
-#brand{position:fixed;top:12px;left:13px;font-weight:900;color:#ff365e;font-size:17px;letter-spacing:2px;text-shadow:1px 2px 4px #000;pointer-events:none}
-#tip{position:fixed;top:36px;left:13px;font-size:11px;text-shadow:1px 2px 4px #000;pointer-events:none}
-#speed,#mode{position:fixed;right:10px;background:#101827;border:1px solid #ff365e;border-radius:10px;padding:8px;font-size:12px;font-weight:bold}
-#speed{top:10px}
-#mode{top:48px}
-#controls{position:fixed;bottom:15px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 14px;pointer-events:none}
-.pad{display:flex;gap:8px;pointer-events:auto}
-.pad.right{flex-direction:column;align-items:center}
-button{width:53px;height:53px;border-radius:15px;background:#111b2d;color:white;border:1px solid #ffffff99;font-size:21px;font-weight:bold;touch-action:none}
-button.active,button:active{background:#ff315c}
-#gas{width:62px;height:62px;border-radius:50%;background:#13a878}
-#brake{height:45px;background:#d9384d;font-size:13px}
-#run{height:40px;background:#2563eb;font-size:12px}
-#action{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:auto;min-width:115px;height:42px;padding:0 15px;background:#ff315c;font-size:12px}
-#jump{position:fixed;right:18px;bottom:155px;width:55px;height:55px;border-radius:50%;background:#8b5cf6;font-size:12px}
-#err{display:none;position:fixed;top:85px;left:12px;right:12px;background:#450a0a;color:white;padding:10px;border-radius:8px;font-size:12px;z-index:10;overflow-wrap:anywhere}
-#mission{position:fixed;top:88px;left:12px;max-width:190px;background:#101827df;border:1px solid #ff365e;border-radius:10px;padding:8px 10px;font-size:11px;line-height:1.4;pointer-events:none;z-index:2}
-#mission strong{display:block;color:#ff6b88;font-size:10px;letter-spacing:1px;margin-bottom:3px}
-#mapwrap{position:fixed;top:86px;right:10px;width:126px;height:126px;border:2px solid #ff365e;border-radius:12px;overflow:hidden;background:#101827;pointer-events:none;z-index:2}
-#maptitle{position:absolute;top:3px;left:0;right:0;text-align:center;font-size:9px;font-weight:bold;text-shadow:1px 1px 2px #000;z-index:1}
-#minimap{display:block;width:126px;height:126px}
+body{margin:0;overflow:hidden;background:#111;font-family:Arial,sans-serif;touch-action:none}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;color:white}
+#logo{position:absolute;top:15px;left:15px;font-size:19px;font-weight:900;color:#a8e77c;text-shadow:2px 2px #111;letter-spacing:2px}
+#mission{position:absolute;top:48px;left:15px;background:#111d;padding:9px 12px;border-left:3px solid #a8e77c;font-size:12px;max-width:230px;line-height:1.6}
+#speed{position:absolute;right:15px;bottom:22px;font-size:23px;font-weight:bold;text-shadow:2px 2px #111}
+#map{position:absolute;right:14px;top:14px;width:105px;height:105px;border:2px solid #ddd;border-radius:50%;background:#17221b;opacity:.9}
+#map canvas{width:100%;height:100%;border-radius:50%}
+#status{position:absolute;right:14px;top:128px;width:150px;text-align:right;text-shadow:2px 2px 2px #000}
+#money{color:#83f35d;font-size:19px;font-weight:900;margin-bottom:5px}
+#weapon{font-size:29px;line-height:32px;margin-bottom:5px}
+#healthOuter{width:150px;height:13px;background:#251515;border:2px solid #ddd;border-radius:2px;overflow:hidden;margin-left:auto}
+#healthBar{height:100%;width:100%;background:#e52c2c}
+#healthText{font-size:10px;margin-top:3px}
+#controls{position:fixed;inset:0;pointer-events:none}
+#joystick{position:absolute;left:25px;bottom:35px;width:130px;height:130px;border-radius:50%;background:#ffffff20;border:2px solid #ffffff55;pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:39px;top:39px;width:48px;height:48px;border-radius:50%;background:#d9e8c9bb;border:2px solid white;box-shadow:0 2px 8px #0008}
+#driveControls{display:none;position:absolute;left:20px;right:20px;bottom:28px;height:125px;pointer-events:none}
+.arrow{position:absolute;width:55px;height:55px;border-radius:12px;border:2px solid #ffffff99;background:#111b;color:white;font-size:25px;font-weight:bold;pointer-events:auto;touch-action:none}
+#up{left:70px;top:0}
+#down{left:70px;bottom:0}
+#left{left:8px;top:35px}
+#right{left:132px;top:35px}
+#enter{display:none;position:absolute;right:22px;bottom:45px;width:88px;height:54px;border-radius:12px;border:2px solid #fff;background:#4a8d3dcc;color:white;font-weight:bold;pointer-events:auto}
+#jump{position:absolute;right:25px;bottom:120px;width:62px;height:62px;border-radius:50%;border:2px solid #fff;background:#222b;color:white;pointer-events:auto}
+#hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:10px;color:#ddd;text-shadow:1px 1px #000;white-space:nowrap}
+#error{display:none;position:fixed;inset:0;background:#160b0b;color:#ffbaba;padding:25px;z-index:10;white-space:pre-wrap;overflow:auto}
 </style>
 </head>
 <body>
-
-<div id="brand">VICE GROVE 3D</div>
-<div id="tip">Grove Street · Drag screen to turn</div>
-<div id="speed">0 KM/H</div>
-<div id="mode">WALK MODE</div>
-
-<div id="mission">
-<strong>MISSION 01</strong>
-<span id="missionText">Johnson House သို့သွားပါ</span>
+<div id="hud">
+ <div id="logo">VICE GROVE</div>
+ <div id="mission">မစ်ရှင် ၀၁<br>အစိမ်းရောင်အိမ်ကို သွားပါ။</div>
+ <div id="map"><canvas id="mapCanvas" width="160" height="160"></canvas></div>
+ <div id="status">
+  <div id="money">Ks0000000</div>
+  <div id="weapon">👊</div>
+  <div id="healthOuter"><div id="healthBar"></div></div>
+  <div id="healthText">HP 100 / 100</div>
+ </div>
+ <div id="speed">0 KM/H</div>
 </div>
-
-<div id="mapwrap">
-<div id="maptitle">GROVE STREET MAP</div>
-<canvas id="minimap" width="126" height="126"></canvas>
-</div>
-
-<div id="err"></div>
-<canvas id="game"></canvas>
 
 <div id="controls">
- <div class="pad">
-  <button data-k="left">◀</button>
-  <button data-k="right">▶</button>
+ <div id="joystick"><div id="stick"></div></div>
+ <div id="driveControls">
+  <button class="arrow" id="up">▲</button>
+  <button class="arrow" id="down">▼</button>
+  <button class="arrow" id="left">◀</button>
+  <button class="arrow" id="right">▶</button>
  </div>
- <div class="pad right">
-  <button id="gas" data-k="forward">▲</button>
-  <button id="run" data-k="run">RUN</button>
-  <button id="brake" data-k="back">▼</button>
- </div>
+ <button id="enter">ENTER</button>
+ <button id="jump">JUMP</button>
+ <div id="hint">Joystick ဖြင့် လမ်းလျှောက်ပါ</div>
 </div>
-
-<button id="jump">JUMP</button>
-<button id="action">GET IN CAR</button>
+<div id="error"></div>
 
 <script type="module">
-const errorBox=document.getElementById("err");
+try {
+const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
 
-function showError(e){
- errorBox.style.display="block";
- errorBox.textContent="Game error: "+(e.message||e);
-}
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9bb7c0);
+scene.fog = new THREE.Fog(0x9bb7c0,100,260);
 
-try{
+const camera = new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,450);
 
-const THREE=await import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js");
-const canvas=document.getElementById("game");
-
-const renderer=new THREE.WebGLRenderer({
- canvas,
- antialias:false,
- powerPreference:"high-performance"
-});
-
-renderer.setPixelRatio(.75);
+const renderer = new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance"});
 renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1));
 renderer.shadowMap.enabled=false;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+document.body.appendChild(renderer.domElement);
 
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x8fb6cf);
-scene.fog=new THREE.Fog(0x8fb6cf,75,165);
-
-const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,250);
-
-scene.add(new THREE.HemisphereLight(0xffffff,0x52634d,1.8));
-
-const sun=new THREE.DirectionalLight(0xffedcf,1.5);
-sun.position.set(-40,70,30);
-sun.castShadow=false;
+scene.add(new THREE.HemisphereLight(0xd8eaff,0x59604b,2));
+const sun=new THREE.DirectionalLight(0xffe2b3,2);
+sun.position.set(-40,80,30);
 scene.add(sun);
 
-const mat=c=>new THREE.MeshLambertMaterial({color:c});
-const basic=c=>new THREE.MeshBasicMaterial({color:c});
+const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
+const groundMat=mat(0x66765a);
+const roadMat=mat(0x303437);
+const sidewalkMat=mat(0xaaa99b);
+const whiteMat=mat(0xe4e1ce);
+const greenMat=mat(0x65894b);
+const roofMat=mat(0x66544a);
+const glassMat=new THREE.MeshStandardMaterial({color:0x52717b,roughness:.3,metalness:.1});
+const wheelMat=mat(0x171717);
+const shirtMat=mat(0x16803b);
+const shirtShade=mat(0x07572c);
+const pantsMat=mat(0x244d91);
+const shoeMat=mat(0xe8e5dc);
+const skinMat=mat(0x985e3f);
+const hairMat=mat(0x171411);
+const blackMat=mat(0x202327);
 
-function cube(w,h,d,material,x,y,z,parent=scene){
- const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
- mesh.position.set(x,y,z);
- parent.add(mesh);
- return mesh;
+function box(w,h,d,material,x,y,z,parent=scene){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),typeof material==="number"?mat(material):material);
+ m.position.set(x,y,z);parent.add(m);return m;
+}
+function cylinder(rt,rb,h,material,x,y,z,parent=scene,segments=10){
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),typeof material==="number"?mat(material):material);
+ m.position.set(x,y,z);parent.add(m);return m;
+}
+function sphere(r,material,x,y,z,parent=scene){
+ const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+ m.position.set(x,y,z);parent.add(m);return m;
+}
+function road(x,z,w,d){
+ box(w,.12,d,roadMat,x,.02,z);
+ box(w,.14,.65,sidewalkMat,x,.1,z-d/2-.45);
+ box(w,.14,.65,sidewalkMat,x,.1,z+d/2+.45);
 }
 
-function sphere(rx,ry,rz,material,x,y,z,parent){
- const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),material);
- mesh.scale.set(rx,ry,rz);
- mesh.position.set(x,y,z);
- parent.add(mesh);
- return mesh;
+// Ground and roads
+box(500,.5,500,groundMat,0,-.35,0);
+for(let i=-3;i<=3;i++){
+ road(i*42,0,9,500);
+ road(0,i*42,500,9);
 }
+road(0,-24,13,35);
+const curve=new THREE.Mesh(new THREE.TorusGeometry(13,5,5,40,Math.PI),roadMat);
+curve.rotation.x=Math.PI/2;
+curve.position.set(0,.1,-42);
+scene.add(curve);
+cylinder(8,8,.12,greenMat,0,.05,-42);
+cylinder(5.5,5.5,.15,mat(0x7d9160),0,.12,-42);
 
-function capsule(radius,length,material,x,y,z,parent){
- const mesh=new THREE.Mesh(
-  new THREE.CapsuleGeometry(radius,length,3,6),
-  material
- );
- mesh.position.set(x,y,z);
- parent.add(mesh);
- return mesh;
-}
-
-// GROUND
-cube(500,.3,500,mat(0x386047),0,-.25,0);
-
-// MAIN CITY ROADS
-for(let i=-4;i<=4;i++){
- const p=i*28;
-
- // Central vertical road is replaced by Grove Street.
- if(i!==0){
-  cube(10,.12,280,mat(0x252a32),p,-.04,0);
-  cube(.45,.2,280,mat(0x92999b),p-5.2,.02,0);
-  cube(.45,.2,280,mat(0x92999b),p+5.2,.02,0);
- }
-
- // Leave an opening for the Grove Street roundabout.
- if(i!==-1){
-  cube(280,.12,10,mat(0x252a32),0,-.035,p);
-  cube(280,.2,.45,mat(0x92999b),0,.02,p-5.2);
-  cube(280,.2,.45,mat(0x92999b),0,.02,p+5.2);
- }else{
-  cube(70,.12,10,mat(0x252a32),-103,-.035,p);
-  cube(70,.12,10,mat(0x252a32),103,-.035,p);
- }
-
- for(let n=-5;n<=5;n++){
-  if(i!==0){
-   cube(.15,.025,3,basic(0xf4d56b),p,.04,n*25);
-  }
-  if(i!==-1){
-   cube(3,.025,.15,basic(0xf4d56b),n*25,.04,p);
-  }
- }
-}
-
-// GROVE STREET ROAD
-const roadMat=mat(0x252a32);
-const curbMat=mat(0x92999b);
-const grassMat=mat(0x477447);
-
-// Entrance road
-cube(10,.13,29,roadMat,0,.02,-14.5);
-cube(.45,.2,29,curbMat,-5.2,.05,-14.5);
-cube(.45,.2,29,curbMat,5.2,.05,-14.5);
-
-// Roundabout road
-const roundRoad=new THREE.Mesh(
- new THREE.CylinderGeometry(15,15,.13,32),
- roadMat
-);
-roundRoad.position.set(0,.02,-32);
-scene.add(roundRoad);
-
-// Central grassy island
-const island=new THREE.Mesh(
- new THREE.CylinderGeometry(7.2,7.2,.18,24),
- grassMat
-);
-island.position.set(0,.12,-32);
-scene.add(island);
-
-// Island curb
-const islandCurb=new THREE.Mesh(
- new THREE.TorusGeometry(7.35,.22,4,24),
- curbMat
-);
-islandCurb.rotation.x=Math.PI/2;
-islandCurb.position.set(0,.25,-32);
-scene.add(islandCurb);
-
-// Road markings around the roundabout
-for(let a=0;a<16;a++){
- const angle=a*Math.PI/8;
- const x=Math.sin(angle)*11;
- const z=-32+Math.cos(angle)*11;
- const mark=cube(1.1,.025,.16,basic(0xf2d477),x,.105,z);
- mark.rotation.y=angle;
-}
-
-// HOUSE MATERIALS
-const wallCream=mat(0xd0c2a0);
-const wallWhite=mat(0xd8d5c7);
-const wallGreen=mat(0x687d50);
-const wallBrown=mat(0x98745a);
-const roofDark=mat(0x393d3a);
-const windowMat=mat(0x233d4b);
-const glassMat=mat(0x6d9db0);
-const doorMat=mat(0x503b2b);
-const porchMat=mat(0xaaa18b);
-
-// LOW POLY GROVE HOUSE
-function makeHouse(x,z,wall,rotation=0,style=0){
+// Improved houses
+function makeHouse(x,z,color,rotation=0,green=false){
  const g=new THREE.Group();
- scene.add(g);
-
- // Main single-storey house
- cube(10,4.2,7.5,wall,0,2.1,0,g);
-
- // Two simple roof slopes
- const roof1=cube(10.8,.28,4.3,roofDark,0,4.35,-1.85,g);
- const roof2=cube(10.8,.28,4.3,roofDark,0,4.35,1.85,g);
- roof1.rotation.x=-.28;
- roof2.rotation.x=.28;
-
- // Front door and windows
- cube(1.15,2.3,.14,doorMat,0,1.15,3.82,g);
- cube(2.1,1.35,.12,windowMat,-3.1,2.45,3.83,g);
- cube(2.1,1.35,.12,windowMat,3.1,2.45,3.83,g);
-
- cube(1.85,1.12,.04,glassMat,-3.1,2.45,3.91,g);
- cube(1.85,1.12,.04,glassMat,3.1,2.45,3.91,g);
-
- // Window frames
- cube(.12,1.5,.1,wallWhite,-4.15,2.45,3.9,g);
- cube(.12,1.5,.1,wallWhite,-2.05,2.45,3.9,g);
- cube(.12,1.5,.1,wallWhite,2.05,2.45,3.9,g);
- cube(.12,1.5,.1,wallWhite,4.15,2.45,3.9,g);
-
- // Porch
- cube(5,.18,2.2,porchMat,0,.25,5,g);
- cube(5,.2,2,roofDark,0,3.55,5,g);
-
- for(const px of [-2.2,2.2]){
-  cube(.18,3,.18,wallWhite,px,1.7,5.75,g);
- }
-
- // Front steps
- cube(2.3,.18,.7,curbMat,0,.12,6.3,g);
-
- // Small side window
- cube(.12,1.2,1.8,windowMat,5.05,2.4,-.8,g);
-
- // Garage style for one house
- if(style===1){
-  cube(3.2,2.5,.12,doorMat,3.2,1.35,3.85,g);
-  cube(3.5,.18,.5,roofDark,3.2,2.7,4.1,g);
- }
-
  g.position.set(x,0,z);
  g.rotation.y=rotation;
+ scene.add(g);
+ const wall=green?greenMat:mat(color);
+ const doorMat=mat(0x513a2b);
+ const trim=mat(0xe4d9c1);
+
+ box(10,4.2,8,wall,0,2.1,0,g);
+ box(10.5,.35,8.5,roofMat,0,4.35,0,g);
+
+ // Roof details
+ const roofLeft=box(5.5,.25,9,roofMat,-2.5,4.65,0,g);
+ roofLeft.rotation.z=-.12;
+ const roofRight=box(5.5,.25,9,roofMat,2.5,4.65,0,g);
+ roofRight.rotation.z=.12;
+
+ // Front door and porch
+ box(2.1,2.5,.18,doorMat,0,1.25,4.08,g);
+ box(.12,2.55,.2,trim,-1.12,1.27,4.1,g);
+ box(.12,2.55,.2,trim,1.12,1.27,4.1,g);
+ box(2.6,.18,1.5,trim,0,.18,4.65,g);
+
+ // Windows with frames
+ for(const wx of [-3,3]){
+  box(2.05,1.65,.18,trim,wx,2.45,4.1,g);
+  box(1.7,1.32,.08,glassMat,wx,2.45,4.22,g);
+  box(.08,1.45,.08,trim,wx,2.45,4.28,g);
+  box(1.8,.08,.08,trim,wx,2.45,4.28,g);
+ }
+ // Foundation
+ box(10.2,.3,8.2,mat(0x77746b),0,.15,0,g);
  return g;
 }
 
-// THE JOHNSON HOUSE
-makeHouse(0,-12,wallGreen,0,0);
+makeHouse(0,-10,0x71834d,0,true);
+makeHouse(-17,-34,0xb7a58b,Math.PI/2);
+makeHouse(17,-34,0xb8aa91,-Math.PI/2);
+makeHouse(0,-57,0xc0b29b,Math.PI);
+makeHouse(-30,12,0xb3a38b,Math.PI/2);
+makeHouse(30,12,0xbcae94,-Math.PI/2);
+makeHouse(-30,-75,0xb4a58c,Math.PI/2);
+makeHouse(30,-75,0xc0b39b,-Math.PI/2);
 
-// Grove Street neighbour houses
-makeHouse(-16,-31,wallCream,Math.PI/2,1);
-makeHouse(16,-31,wallWhite,-Math.PI/2,0);
-makeHouse(0,-51,wallBrown,0,1);
-
-// Small front yards
-function yard(x,z,w,d){
- cube(w,.12,d,mat(0x63814d),x,.02,z);
-}
-yard(0,-5,13,5);
-yard(-16,-23,13,5);
-yard(16,-23,13,5);
-yard(0,-60,13,5);
-
-// Driveways
-cube(5,.1,7,mat(0x777b79),-10,.04,-14);
-cube(5,.1,7,mat(0x777b79),10,.04,-14);
-cube(5,.1,7,mat(0x777b79),-16,.04,-20);
-cube(5,.1,7,mat(0x777b79),16,.04,-20);
-
-// GROVE STREET TREES
-const trunkMat=mat(0x59402c);
-const leafMat=mat(0x285b36);
-
-function makeTree(x,z,size=1){
- const g=new THREE.Group();
- scene.add(g);
- cube(.45*size,2*size,.45*size,trunkMat,0,size,0,g);
-
- const leaves=new THREE.Mesh(
-  new THREE.ConeGeometry(1.7*size,3.8*size,7),
-  leafMat
- );
- leaves.position.y=3.6*size;
- g.add(leaves);
- g.position.set(x,0,z);
-}
-
-[
- [-9,-7], [9,-7], [-25,-31], [25,-31],
- [-9,-49], [9,-49], [-24,-16], [24,-16]
-].forEach(p=>makeTree(p[0],p[1],.8));
-
-// STREET LAMPS
-const poleMat=mat(0x343b40);
-const lampMat=basic(0xffe6a3);
-
-function makeLamp(x,z){
- const g=new THREE.Group();
- scene.add(g);
- cube(.18,5,.18,poleMat,0,2.5,0,g);
- cube(1.2,.15,.2,poleMat,.45,4.9,0,g);
- cube(.5,.2,.45,lampMat,.9,4.75,0,g);
- g.position.set(x,0,z);
-}
-
-makeLamp(-7,-3);
-makeLamp(7,-3);
-makeLamp(-24,-34);
-makeLamp(24,-34);
-makeLamp(-7,-53);
-makeLamp(7,-53);
-
-// RAILWAY BRIDGE BEHIND GROVE STREET
-const bridgeMat=mat(0x777b78);
-const bridgeDark=mat(0x41494b);
-
-cube(72,1.2,5,bridgeMat,0,7,-62);
-cube(72,.3,.5,bridgeDark,0,7.8,-59.6);
-cube(72,.3,.5,bridgeDark,0,7.8,-64.4);
-
-for(const x of [-29,29]){
- cube(3,8,5,bridgeMat,x,3,-62);
-}
-
-cube(72,.35,1,bridgeDark,0,8,-62);
-
-// CITY BUILDINGS OUTSIDE GROVE STREET
-const buildingColors=[
- 0x586d87,0x806778,0x527073,
- 0x9c7b5e,0x47556f,0x777f90,
- 0x987e6d,0x52647c
-];
-
-const cityWindow=mat(0x253d50);
-const cityRoof=mat(0x303b4b);
-
-function makeBuilding(x,z,h,color){
- const group=new THREE.Group();
- scene.add(group);
-
- cube(8,h,8,mat(color),0,h/2,0,group);
- cube(8.2,.25,8.2,cityRoof,0,h+.12,0,group);
-
- cube(5,Math.min(1.7,h/4),.08,cityWindow,0,Math.min(5,h/2),4.05,group);
- cube(1.3,2.3,.12,mat(0x292f39),0,1.15,4.12,group);
- cube(.08,1.4,2.8,cityWindow,4.05,4,0,group);
-
- group.position.set(x,0,z);
-}
-
-for(let x=-3;x<=3;x++){
- for(let z=-3;z<=3;z++){
-  if(Math.abs(x)<=1&&Math.abs(z)<=1)continue;
-
-  // Keep the Grove Street district clear.
-  if(Math.abs(x)<=1 && z<=0 && z>=-2)continue;
-
-  const bx=x*28-8;
-  const bz=z*28+8;
-  const h=10+Math.abs(x*7+z*13)%22;
-  const color=buildingColors[Math.abs(x*5+z*2)%buildingColors.length];
-
-  makeBuilding(bx,bz,h,color);
- }
-}
-
-// CARS
-const blackWindow=mat(0x101820);
-const tireMat=mat(0x111111);
-const wheelHub=mat(0x9ba5ae);
-const lightMat=mat(0xffe6a3);
-const tailMat=mat(0xff2020);
-
-function makeCar(type,color,x,z,angle){
- const g=new THREE.Group();
- const wheels=[];
- const bodyMat=mat(color);
-
- let bodyLength=4;
- let bodyWidth=2.2;
- let bodyHeight=.65;
- let cabinHeight=.7;
-
- if(type==="sports"){
-  bodyLength=4.5;
-  bodyWidth=2.25;
-  bodyHeight=.48;
-  cabinHeight=.52;
- }
-
- if(type==="taxi"){
-  bodyLength=4.1;
-  cabinHeight=.8;
- }
-
- cube(bodyWidth,bodyHeight,bodyLength,bodyMat,0,.68,0,g);
-
- cube(
-  type==="sports"?1.7:1.85,
-  cabinHeight,
-  type==="sports"?1.8:2,
-  blackWindow,
-  0,1.22,-.15,g
- );
-
- cube(
-  type==="sports"?1.75:1.9,
-  .12,
-  type==="sports"?1.9:2.1,
-  bodyMat,
-  0,1.22+cabinHeight/2,-.15,g
- );
-
- cube(1.65,.18,.08,lightMat,0,.72,bodyLength/2+.015,g);
- cube(1.65,.18,.08,tailMat,0,.72,-bodyLength/2-.015,g);
-
- cube(2.15,.18,.18,mat(0x222222),0,.43,bodyLength/2,g);
- cube(2.15,.18,.18,mat(0x222222),0,.43,-bodyLength/2,g);
-
- if(type==="sports"){
-  cube(1.7,.12,.3,mat(0x171717),0,1.1,-2.05,g);
- }
-
- if(type==="taxi"){
-  cube(.8,.22,.38,mat(0xf4d34e),0,1.85,-.15,g);
- }
-
- for(const wx of [-1.12,1.12]){
-  for(const wz of [-1.3,1.3]){
-   const wheel=new THREE.Mesh(
-    new THREE.CylinderGeometry(.4,.4,.25,8),
-    tireMat
-   );
-   wheel.rotation.z=Math.PI/2;
-   wheel.position.set(wx,.42,wz);
-   g.add(wheel);
-
-   const hub=new THREE.Mesh(
-    new THREE.CylinderGeometry(.19,.19,.27,8),
-    wheelHub
-   );
-   hub.rotation.z=Math.PI/2;
-   hub.position.set(wx,.42,wz);
-   g.add(hub);
-   wheels.push(wheel);
+// Distant buildings with windows
+const buildingColors=[0x8e8b7b,0x9b927e,0x777e79,0xa99b86];
+for(let i=0;i<42;i++){
+ const x=(Math.random()-.5)*230;
+ const z=(Math.random()-.5)*230;
+ if(Math.abs(x)<40&&z<-5&&z>-80)continue;
+ const h=8+Math.random()*18;
+ const w=9+Math.random()*10;
+ const depth=9+Math.random()*9;
+ const b=new THREE.Group();
+ b.position.set(x,0,z);
+ scene.add(b);
+ box(w,h,depth,mat(buildingColors[i%buildingColors.length]),0,h/2,0,b);
+ box(w+.3,.35,depth+.3,mat(0x55534e),0,h+.1,0,b);
+ for(let y=2;y<h-1;y+=3.5){
+  for(let wx=-w/2+2;wx<w/2-1;wx+=3){
+   box(1.2,1.5,.08,glassMat,wx,y,depth/2+.05,b);
   }
  }
-
- g.position.set(x,0,z);
- g.rotation.y=angle;
- scene.add(g);
-
- return{
-  mesh:g,
-  heading:angle,
-  speed:0,
-  vx:0,
-  vz:0,
-  wheels,
-  type
- };
 }
 
+// Trees
+function tree(x,z,s=1){
+ cylinder(.35*s,.5*s,3*s,0x624a32,x,1.5*s,z);
+ const crown=new THREE.Mesh(new THREE.SphereGeometry(2.1*s,7,6),mat(0x3e693c));
+ crown.position.set(x,4*s,z);
+ scene.add(crown);
+}
+for(let i=0;i<30;i++){
+ tree(-25+Math.random()*50,-5-Math.random()*65,.7+Math.random()*.6);
+}
+
+// Street lights
+for(let z=-10;z>-95;z-=18){
+ for(const x of [-9,9]){
+  cylinder(.12,.16,6,0x303333,x,3,z);
+  box(2,.12,.25,0x303333,x+(x<0?1:-1),6,z);
+  box(.6,.15,.45,0xf5df9b,x+(x<0?1.8:-1.8),5.9,z);
+ }
+}
+
+// Railway bridge
+box(75,1.2,7,0x55585a,0,9,-79);
+for(let x=-35;x<=35;x+=10)box(1.2,9,1.2,0x55585a,x,4.5,-79);
+box(75,.5,1,0x333638,0,9.8,-75.5);
+box(75,.5,1,0x333638,0,9.8,-82.5);
+
+// Road markings
+for(let z=-10;z>-220;z-=12)box(.18,.03,5,whiteMat,0,.1,z);
+for(let x=-220;x<220;x+=12)box(5,.03,.18,whiteMat,x,.1,0);
+
+// Cars
+function makeCar(x,z,color=0x9b2525){
+ const g=new THREE.Group();
+ scene.add(g);
+ box(3.2,.9,5,mat(color),0,.9,0,g);
+ box(2.5,1.15,2.5,glassMat,0,1.85,-.15,g);
+ box(2.7,.15,1.8,mat(0x292d2e),0,1.3,0,g);
+ for(const sx of [-1,1]){
+  for(const sz of [-1.6,1.6]){
+   const w=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,.35,10),wheelMat);
+   w.rotation.z=Math.PI/2;
+   w.position.set(sx*1.65,.55,sz);
+   g.add(w);
+  }
+ }
+ box(.8,.25,.12,0xffe8ad,-.9,.95,2.52,g);
+ box(.8,.25,.12,0xffe8ad,.9,.95,2.52,g);
+ return g;
+}
 const cars=[
- makeCar("sports",0xd91f45,-14,0,Math.PI/2),
- makeCar("sports",0x151515,14,0,-Math.PI/2),
- makeCar("sports",0xffffff,-28,0,Math.PI/2),
-
- makeCar("sedan",0xffffff,28,0,-Math.PI/2),
- makeCar("sedan",0x151515,-28,28,Math.PI/2),
- makeCar("sedan",0xd91f45,28,28,-Math.PI/2),
-
- makeCar("taxi",0xd91f45,-28,-28,Math.PI/2),
- makeCar("taxi",0xffffff,28,-28,-Math.PI/2),
- makeCar("taxi",0x151515,28,56,Math.PI/2)
+ makeCar(5,-23,0x9c2525),
+ makeCar(-8,-44,0x426b91),
+ makeCar(18,-12,0xc6a44c),
+ makeCar(-24,4,0x9c9b8a),
+ makeCar(28,-61,0x4b7650),
+ makeCar(-15,-72,0x292d35)
 ];
 
-// PLAYER
+// Improved human character with proper limb pivots
 const player=new THREE.Group();
 scene.add(player);
 
-const character=new THREE.Group();
-player.add(character);
+const hips=new THREE.Group();
+hips.position.y=.95;
+player.add(hips);
 
-const skin=mat(0x95613f);
-const shirt=mat(0xf1f1e9);
-const jeans=mat(0x244d91);
-const shoes=mat(0x171717);
-const hair=mat(0x17130f);
-const eyes=mat(0x171717);
+// Jeans waist and torso
+box(.66,.34,.36,pantsMat,0,-.02,0,hips);
+const torso=new THREE.Group();
+torso.position.y=.22;
+hips.add(torso);
+box(.78,.88,.43,shirtMat,0,.48,0,torso);
+box(.82,.18,.45,shirtShade,0,.12,0,torso);
+sphere(.17,shirtMat,-.39,.76,0,torso);
+sphere(.17,shirtMat,.39,.76,0,torso);
 
-const torso=cube(.78,.95,.42,shirt,0,1.65,0,character);
+// Neck and head
+cylinder(.13,.14,.2,skinMat,0,1.02,0,torso);
+const head=new THREE.Group();
+head.position.set(0,1.28,0);
+torso.add(head);
+sphere(.31,skinMat,0,0,0,head);
+sphere(.32,hairMat,0,.17,-.025,head);
+box(.57,.13,.43,hairMat,0,.21,0,head);
+box(.48,.08,.12,hairMat,0,.27,.12,head);
+// Face details facing the character's forward direction
+sphere(.035,blackMat,-.105,.025,.285,head);
+sphere(.035,blackMat,.105,.025,.285,head);
+box(.12,.035,.025,blackMat,0,-.105,.3,head);
 
-capsule(.13,.15,skin,0,2.19,0,character);
-sphere(.29,.34,.27,skin,0,2.52,0,character);
-sphere(.29,.13,.28,hair,0,2.78,-.015,character);
-cube(.32,.08,.28,hair,0,2.65,-.19,character);
+// Arms with shoulder pivots
+function makeArm(x){
+ const pivot=new THREE.Group();
+ pivot.position.set(x,.82,0);
+ torso.add(pivot);
+ sphere(.18,shirtMat,0,0,0,pivot);
+ cylinder(.145,.12,.48,shirtMat,0,-.29,0,pivot);
+ sphere(.125,skinMat,0,-.58,0,pivot);
+ return pivot;
+}
+const leftArm=makeArm(-.48);
+const rightArm=makeArm(.48);
 
-sphere(.035,.035,.025,eyes,-.105,2.55,.245,character);
-sphere(.035,.035,.025,eyes,.105,2.55,.245,character);
+// Legs with hip pivots
+function makeLeg(x){
+ const pivot=new THREE.Group();
+ pivot.position.set(x,-.12,0);
+ hips.add(pivot);
+ cylinder(.16,.135,.66,pantsMat,0,-.35,0,pivot);
+ sphere(.145,pantsMat,0,-.68,0,pivot);
+ box(.31,.17,.48,shoeMat,0,-.79,.1,pivot);
+ box(.32,.055,.49,mat(0x333333),0,-.89,.1,pivot);
+ return pivot;
+}
+const leftLeg=makeLeg(-.22);
+const rightLeg=makeLeg(.22);
 
-const leftArm=new THREE.Group();
-leftArm.position.set(-.48,2.02,0);
-character.add(leftArm);
-capsule(.13,.52,skin,0,-.35,0,leftArm);
-sphere(.14,.14,.14,skin,0,-.68,0,leftArm);
+player.position.set(0,0,8);
 
-const rightArm=new THREE.Group();
-rightArm.position.set(.48,2.02,0);
-character.add(rightArm);
-capsule(.13,.52,skin,0,-.35,0,rightArm);
-sphere(.14,.14,.14,skin,0,-.68,0,rightArm);
+// Controls and game state
+const keys={up:false,down:false,left:false,right:false};
+let joystick={x:0,y:0};
+let inCar=false,currentCar=null,speed=0,yaw=0;
+let animTime=0,jumpVelocity=0,jumping=false,mission=0;
 
-const leftLeg=new THREE.Group();
-leftLeg.position.set(-.21,1.18,0);
-character.add(leftLeg);
-capsule(.16,.62,jeans,0,-.38,0,leftLeg);
-cube(.3,.17,.48,shoes,0,-.82,.08,leftLeg);
+const joystickEl=document.getElementById("joystick");
+const stick=document.getElementById("stick");
+let joyPointer=null;
 
-const rightLeg=new THREE.Group();
-rightLeg.position.set(.21,1.18,0);
-character.add(rightLeg);
-capsule(.16,.62,jeans,0,-.38,0,rightLeg);
-cube(.3,.17,.48,shoes,0,-.82,.08,rightLeg);
-
-player.position.set(3.2,0,8);
-
-// MINI MAP AND MISSION
-const missionText=document.getElementById("missionText");
-const mapCanvas=document.getElementById("minimap");
-const mapCtx=mapCanvas.getContext("2d");
-
-let missionStage=0;
-
-const missionCheckpoints=[
- {x:0,z:-5},
- {x:-56,z:56}
-];
-
-const missionMarker=new THREE.Mesh(
- new THREE.TorusGeometry(2.2,.18,4,10),
- new THREE.MeshBasicMaterial({color:0xffd34e})
-);
-
-missionMarker.rotation.x=Math.PI/2;
-missionMarker.position.set(0,.25,-5);
-scene.add(missionMarker);
-
-let mapTimer=0;
-
-function currentMissionTarget(){
- if(missionStage===0)return missionCheckpoints[0];
- if(missionStage===2)return missionCheckpoints[1];
- return null;
+joystickEl.addEventListener("pointerdown",e=>{
+ if(inCar)return;
+ joyPointer=e.pointerId;
+ joystickEl.setPointerCapture(joyPointer);
+ updateJoy(e);
+});
+joystickEl.addEventListener("pointermove",e=>{
+ if(e.pointerId===joyPointer)updateJoy(e);
+});
+function resetJoy(){
+ joyPointer=null;
+ joystick.x=0;joystick.y=0;
+ stick.style.left="39px";
+ stick.style.top="39px";
+}
+joystickEl.addEventListener("pointerup",resetJoy);
+joystickEl.addEventListener("pointercancel",resetJoy);
+function updateJoy(e){
+ const r=joystickEl.getBoundingClientRect();
+ let dx=e.clientX-(r.left+r.width/2);
+ let dy=e.clientY-(r.top+r.height/2);
+ const len=Math.hypot(dx,dy),max=43;
+ if(len>max){dx=dx/len*max;dy=dy/len*max}
+ joystick.x=dx/max;
+ joystick.y=dy/max;
+ stick.style.left=(39+dx)+"px";
+ stick.style.top=(39+dy)+"px";
 }
 
-function updateMission(){
- const target=currentMissionTarget();
- const actor=driving?cars[activeCar].mesh.position:player.position;
+function bindHold(id,key){
+ const el=document.getElementById(id);
+ el.addEventListener("pointerdown",e=>{
+  e.preventDefault();keys[key]=true;el.setPointerCapture(e.pointerId);
+ });
+ const stop=()=>keys[key]=false;
+ el.addEventListener("pointerup",stop);
+ el.addEventListener("pointercancel",stop);
+ el.addEventListener("lostpointercapture",stop);
+}
+bindHold("up","up");
+bindHold("down","down");
+bindHold("left","left");
+bindHold("right","right");
 
- if(missionStage===0 &&
- Math.hypot(player.position.x-target.x,player.position.z-target.z)<4){
-  missionStage=1;
-  missionText.textContent="ကားတစ်စီးထဲ ဝင်ပါ";
+document.getElementById("jump").addEventListener("pointerdown",()=>{
+ if(!inCar&&!jumping){jumpVelocity=7;jumping=true}
+});
+
+function nearestCar(){
+ let best=null,dist=5;
+ for(const c of cars){
+  const d=player.position.distanceTo(c.position);
+  if(d<dist){dist=d;best=c}
  }
-
- if(missionStage===1 && driving){
-  missionStage=2;
-  missionMarker.position.set(-56,.25,56);
-  missionText.textContent="Drop-off checkpoint ကို ကားမောင်းပါ";
- }
-
- if(missionStage===2 &&
- Math.hypot(actor.x-missionCheckpoints[1].x,actor.z-missionCheckpoints[1].z)<8){
-  missionStage=3;
-  missionMarker.visible=false;
-  missionText.textContent="Mission Complete!";
- }
-
- if(missionStage===0 || missionStage===2){
-  missionMarker.visible=true;
-  const pulse=1+Math.sin(performance.now()*.004)*.12;
-  missionMarker.scale.set(pulse,pulse,pulse);
+ return best;
+}
+function enterExit(){
+ if(!inCar){
+  const c=nearestCar();
+  if(!c)return;
+  currentCar=c;
+  inCar=true;
+  player.visible=false;
+  resetJoy();
+  document.getElementById("joystick").style.display="none";
+  document.getElementById("driveControls").style.display="block";
+  document.getElementById("jump").style.display="none";
+  document.getElementById("enter").textContent="EXIT";
+  document.getElementById("hint").textContent="မြှားခလုတ်များဖြင့် ကားမောင်းပါ";
+  document.getElementById("mission").innerHTML="မစ်ရှင် ၀၁<br>မြို့ပတ်လည်ကို လှည့်လည်မောင်းနှင်ပါ။";
+  mission=2;
  }else{
-  missionMarker.visible=false;
+  inCar=false;
+  player.visible=true;
+  player.position.copy(currentCar.position);
+  player.position.x+=3.5;
+  player.position.y=0;
+  currentCar=null;
+  speed=0;
+  document.getElementById("joystick").style.display="block";
+  document.getElementById("driveControls").style.display="none";
+  document.getElementById("jump").style.display="block";
+  document.getElementById("enter").textContent="ENTER";
+  document.getElementById("hint").textContent="Joystick ဖြင့် လမ်းလျှောက်ပါ";
  }
 }
-
-function drawMiniMap(){
- const ctx=mapCtx,w=126,h=126,scale=.62;
- const center=driving?cars[activeCar].mesh.position:player.position;
-
- ctx.clearRect(0,0,w,h);
- ctx.fillStyle="#182535";
- ctx.fillRect(0,0,w,h);
-
- ctx.strokeStyle="#65717e";
- ctx.lineWidth=4;
-
- // City grid
- for(let i=-4;i<=4;i++){
-  const p=i*28;
-
-  if(i!==0){
-   const px=63+(p-center.x)*scale;
-   if(px>-4&&px<w+4){
-    ctx.beginPath();
-    ctx.moveTo(px,0);
-    ctx.lineTo(px,h);
-    ctx.stroke();
-   }
-  }
-
-  if(i!==-1){
-   const pz=63+(p-center.z)*scale;
-   if(pz>-4&&pz<h+4){
-    ctx.beginPath();
-    ctx.moveTo(0,pz);
-    ctx.lineTo(w,pz);
-    ctx.stroke();
-   }
-  }
- }
-
- // Grove Street entrance and roundabout
- const gx=63-center.x*scale;
- const gz=63+(-14-center.z)*scale;
-
- ctx.strokeStyle="#89949b";
- ctx.lineWidth=6;
- ctx.beginPath();
- ctx.moveTo(gx,gz+14*scale);
- ctx.lineTo(gx,gz-18*scale);
- ctx.stroke();
-
- ctx.beginPath();
- ctx.arc(
-  63-center.x*scale,
-  63+(-32-center.z)*scale,
-  15*scale,
-  0,Math.PI*2
- );
- ctx.stroke();
-
- // Central island
- ctx.fillStyle="#477447";
- ctx.beginPath();
- ctx.arc(
-  63-center.x*scale,
-  63+(-32-center.z)*scale,
-  7.2*scale,
-  0,Math.PI*2
- );
- ctx.fill();
-
- // Houses
- const houses=[
-  [0,-12],[-16,-31],[16,-31],[0,-51]
- ];
-
- ctx.fillStyle="#c6a987";
- houses.forEach(p=>{
-  const x=63+(p[0]-center.x)*scale;
-  const y=63+(p[1]-center.z)*scale;
-  if(x>2&&x<w-2&&y>2&&y<h-2){
-   ctx.fillRect(x-3,y-3,6,6);
-  }
- });
-
- // Cars
- cars.forEach((car,i)=>{
-  const x=63+(car.mesh.position.x-center.x)*scale;
-  const y=63+(car.mesh.position.z-center.z)*scale;
-
-  if(x<2||x>w-2||y<2||y>h-2)return;
-
-  ctx.fillStyle=(driving&&i===activeCar)?"#55e6a5":"#e7eaf0";
-  ctx.fillRect(x-2,y-2,4,4);
- });
-
- const target=currentMissionTarget();
-
- if(target){
-  const x=63+(target.x-center.x)*scale;
-  const y=63+(target.z-center.z)*scale;
-
-  if(x>4&&x<w-4&&y>4&&y<h-4){
-   ctx.fillStyle="#ffd34e";
-   ctx.beginPath();
-   ctx.arc(x,y,4,0,Math.PI*2);
-   ctx.fill();
-  }
- }
-
- // Player marker
- ctx.fillStyle="#ff365e";
- ctx.beginPath();
- ctx.arc(63,63,4,0,Math.PI*2);
- ctx.fill();
-
- ctx.strokeStyle="#fff";
- ctx.lineWidth=1.5;
- ctx.beginPath();
- ctx.moveTo(63,63);
-
- const a=driving?cars[activeCar].heading:heading;
- ctx.lineTo(63+Math.sin(a)*9,63+Math.cos(a)*9);
- ctx.stroke();
-}
-
-// CONTROLS
-const keys={
- left:false,
- right:false,
- forward:false,
- back:false,
- run:false
-};
-
-document.querySelectorAll("[data-k]").forEach(btn=>{
- const key=btn.dataset.k;
-
- btn.addEventListener("pointerdown",e=>{
-  e.preventDefault();
-  keys[key]=true;
-  btn.classList.add("active");
-  btn.setPointerCapture(e.pointerId);
- });
-
- function release(){
-  keys[key]=false;
-  btn.classList.remove("active");
- }
-
- btn.addEventListener("pointerup",release);
- btn.addEventListener("pointercancel",release);
- btn.addEventListener("lostpointercapture",release);
-});
-
-let heading=0;
-let driving=false;
-let activeCar=0;
-let yaw=0;
-let pitch=0;
-let dragging=false;
-let lastX=0,lastY=0;
-let jumpVelocity=0;
-let onGround=true;
-let animTime=0;
-
-canvas.addEventListener("pointerdown",e=>{
- dragging=true;
- lastX=e.clientX;
- lastY=e.clientY;
-});
-
-window.addEventListener("pointermove",e=>{
- if(!dragging)return;
-
- const dx=e.clientX-lastX;
- const dy=e.clientY-lastY;
-
- lastX=e.clientX;
- lastY=e.clientY;
-
- if(driving)yaw-=dx*.008;
- else heading-=dx*.008;
-
- pitch=THREE.MathUtils.clamp(pitch+dy*.004,-.25,.5);
-});
-
-window.addEventListener("pointerup",()=>dragging=false);
-window.addEventListener("pointercancel",()=>dragging=false);
+document.getElementById("enter").addEventListener("click",enterExit);
 
 window.addEventListener("keydown",e=>{
- if(e.key==="ArrowLeft"||e.key==="a")keys.left=true;
- if(e.key==="ArrowRight"||e.key==="d")keys.right=true;
- if(e.key==="ArrowUp"||e.key==="w")keys.forward=true;
- if(e.key==="ArrowDown"||e.key==
+ if(e.key==="w"||e.key==="ArrowUp")keys.up=true;
+ if(e.key==="s"||e.key==="ArrowDown")keys.down=true;
+ if(e.key==="a"||e.key==="ArrowLeft")keys.left=true;
+ if(e.key==="d"||e.key==="ArrowRight")keys.right=true;
+ if(e.key==="e")enterExit();
+ if(e.key===" "&&!inCar&&!jumping){jumpVelocity=7;jumping=true}
+});
+window.addEventListener("keyup",e=>{
+ if(["w","ArrowUp"].includes(e.key))keys.up=false;
+ if(["s","ArrowDown"].includes(e.key))keys.down=false;
+ if(["a","ArrowLeft"].includes(e.key))keys.left=false;
+ if(["d","ArrowRight"].includes(e.key))keys.right=false;
+});
+
+// Camera drag
+let dragging=false,lastX=0;
+renderer.domElement.addEventListener("pointerdown",e=>{
+ if(e.clientY>innerHeight-160)return;
+ dragging=true;lastX=e.clientX;
+});
+window.addEventListener("pointerup",()=>dragging=false);
+window.addEventListener("pointermove",e=>{
+ if(dragging&&!inCar){
+  yaw-=(e.clientX-lastX)*.006;
+  lastX=e.clientX;
+ }
+});
+
+// Minimap
+const mapCanvas=document.getElementById("mapCanvas");
+const mctx=mapCanvas.getContext("2d");
+function drawMap(){
+ mctx.clearRect(0,0,160,160);
+ mctx.fillStyle="#253326";mctx.fillRect(0,0,160,160);
+ mctx.strokeStyle="#8b8b80";mctx.lineWidth=7;
+ mctx.beginPath();
+ mctx.moveTo(80,0);mctx.lineTo(80,160);
+ mctx.moveTo(0,80);mctx.lineTo(160,80);
+ mctx.stroke();
+ mctx.fillStyle="#87956a";
+ mctx.beginPath();mctx.arc(80,45,20,0,Math.PI*2);mctx.fill();
+ const p=inCar?currentCar.position:player.position;
+ const mx=80+p.x*.65,my=80+p.z*.65;
+ mctx.fillStyle="#fff";
+ mctx.beginPath();mctx.arc(mx,my,5,0,Math.PI*2);mctx.fill();
+}
+
+// Game loop
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ animTime+=dt*8;
+
+ if(!inCar){
+  const moveX=joystick.x;
+  const moveY=joystick.y;
+  const moving=Math.hypot(moveX,moveY)>.12;
+
+  if(moving){
+   // Up on joystick = forward, down = backward
+   const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+   const side=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+   const dir=forward.clone().multiplyScalar(-moveY)
+    .addScaledVector(side,moveX).normalize();
+
+   player.position.addScaledVector(dir,dt*5.2);
+   player.rotation.y=Math.atan2(dir.x,dir.z);
+
+   const swing=Math.sin(animTime)*.65;
+   leftLeg.rotation.x=swing;
+   rightLeg.rotation.x=-swing;
+   leftArm.rotation.x=-swing*.65;
+   rightArm.rotation.x=swing*.65;
+  }else{
+   leftLeg.rotation.x=0;
+   rightLeg.rotation.x=0;
+   leftArm.rotation.x=0;
+   rightArm.rotation.x=0;
+  }
+
+  if(jumping||player.position.y>0){
+   player.position.y+=jumpVelocity*dt;
+   jumpVelocity-=18*dt;
+   if(player.position.y<=0){
+    player.position.y=0;
+    jumpVelocity=0;
+    jumping=false;
+   }
+  }
+
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-110,110);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-220,220);
+
+ }else if(currentCar){
+  if(keys.up)speed=Math.min(speed+22*dt,34);
+  else if(keys.down)speed=Math.max(speed-30*dt,-10);
+  else speed*=Math.pow(.94,dt*60);
+
+  if(keys.left)currentCar.rotation.y+=dt*(speed>=0?1:-1)*1.8;
+  if(keys.right)currentCar.rotation.y-=dt*(speed>=0?1:-1)*1.8;
+
+  const dir=new THREE.Vector3(
+   -Math.sin(currentCar.rotation.y),0,-Math.cos(currentCar.rotation.y)
+  );
+  currentCar.position.addScaledVector(dir,speed*dt);
+ }
+
+ // Camera now stays behind the player
+ const target=inCar&&currentCar?currentCar.position:player.position;
+ const angle=inCar&&currentCar?currentCar.rotation.y:yaw;
+ const camDistance=inCar?10:9;
+ const camHeight=inCar?5:5.5;
+
+ const desired=new THREE.Vector3(
+  target.x+Math.sin(angle)*camDistance,
+  target.y+camHeight,
+  target.z+Math.cos(angle)*camDistance
+ );
+ camera.position.lerp(desired,1-Math.pow(.001,dt));
+ camera.lookAt(target.x,target.y+1.35,target.z);
+
+ document.getElementById("speed").textContent=
+  Math.round(Math.abs(speed)*3.6)+" KM/H";
+
+ // ENTER only near a car
+ const near=nearestCar();
+ const enterButton=document.getElementById("enter");
+ if(inCar){
+  enterButton.style.display="block";
+  enterButton.textContent="EXIT";
+ }else if(near){
+  enterButton.style.display="block";
+  enterButton.textContent="ENTER";
+ }else{
+  enterButton.style.display="none";
+ }
+
+ if(mission===0&&player.position.distanceTo(new THREE.Vector3(0,0,-10))<8){
+  mission=1;
+  document.getElementById("mission").innerHTML="မစ်ရှင် ၀၁<br>ကားတစ်စီးနားကို သွားပါ။";
+ }
+
+ drawMap();
+ renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1));
+});
+
+}catch(err){
+ const el=document.getElementById("error");
+ el.style.display="block";
+ el.textContent="GAME ERROR\n\n"+err.message+"\n\nအင်တာနက်စစ်ပြီး ပြန်ဖွင့်ပါ။";
+ console.error(err);
+}
+</script>
+</body>
+ </html>
+ 
