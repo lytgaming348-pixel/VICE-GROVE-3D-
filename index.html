@@ -7,25 +7,26 @@
 <title>VICE GROVE 3D</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;overflow:hidden;background:#111;font-family:Arial,sans-serif;touch-action:none}
-canvas{display:block}
-#hud{position:fixed;inset:0;pointer-events:none;color:white}
+body{margin:0;overflow:hidden;background:#101a35;font-family:Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0;z-index:0}
+#game canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none;color:white;z-index:2}
 #logo{position:absolute;top:15px;left:15px;font-size:19px;font-weight:900;color:#a8e77c;text-shadow:2px 2px #111;letter-spacing:2px}
 #mission{position:absolute;top:48px;left:15px;background:#111d;padding:9px 12px;border-left:3px solid #a8e77c;font-size:12px;max-width:230px;line-height:1.6}
 #clock{position:absolute;top:15px;left:50%;transform:translateX(-50%);background:#111b;border:1px solid #ffffff55;padding:7px 12px;border-radius:8px;font-size:14px;font-weight:bold}
-#weatherLabel{position:absolute;top:48px;left:50%;transform:translateX(-50%);font-size:10px;color:#ddd;text-shadow:1px 1px #000}
+#weatherLabel{position:absolute;top:48px;left:50%;transform:translateX(-50%);font-size:10px;color:#ddd}
 #speed{position:absolute;right:15px;bottom:22px;font-size:23px;font-weight:bold;text-shadow:2px 2px #111}
-#map{position:absolute;right:14px;top:14px;width:105px;height:105px;border:2px solid #ddd;border-radius:50%;background:#17221b;opacity:.95;overflow:hidden}
-#map canvas{width:100%;height:100%;border-radius:50%}
+#map{position:absolute;right:14px;top:14px;width:105px;height:105px;border:2px solid #ddd;border-radius:50%;background:#17221b;overflow:hidden}
+#map canvas{width:100%;height:100%}
 #status{position:absolute;right:14px;top:128px;width:150px;text-align:right;text-shadow:2px 2px 2px #000}
 #money{color:#83f35d;font-size:19px;font-weight:900;margin-bottom:5px}
 #weapon{font-size:29px;line-height:32px;margin-bottom:5px}
-#healthOuter{width:150px;height:13px;background:#251515;border:2px solid #ddd;border-radius:2px;overflow:hidden;margin-left:auto}
+#healthOuter{width:150px;height:13px;background:#251515;border:2px solid #ddd;overflow:hidden;margin-left:auto}
 #healthBar{height:100%;width:100%;background:#e52c2c}
 #healthText{font-size:10px;margin-top:3px}
-#controls{position:fixed;inset:0;pointer-events:none}
+#controls{position:fixed;inset:0;pointer-events:none;z-index:3}
 #joystick{position:absolute;left:25px;bottom:35px;width:130px;height:130px;border-radius:50%;background:#ffffff20;border:2px solid #ffffff55;pointer-events:auto;touch-action:none}
-#stick{position:absolute;left:39px;top:39px;width:48px;height:48px;border-radius:50%;background:#d9e8c9bb;border:2px solid white;box-shadow:0 2px 8px #0008}
+#stick{position:absolute;left:39px;top:39px;width:48px;height:48px;border-radius:50%;background:#d9e8c9bb;border:2px solid white}
 #driveControls{display:none;position:absolute;left:20px;right:20px;bottom:28px;height:125px;pointer-events:none}
 .arrow{position:absolute;width:55px;height:55px;border-radius:12px;border:2px solid #ffffff99;background:#111b;color:white;font-size:25px;font-weight:bold;pointer-events:auto;touch-action:none}
 #up{left:70px;top:0}
@@ -34,11 +35,12 @@ canvas{display:block}
 #right{left:132px;top:35px}
 #enter{display:none;position:absolute;right:22px;bottom:45px;width:88px;height:54px;border-radius:12px;border:2px solid #fff;background:#4a8d3dcc;color:white;font-weight:bold;pointer-events:auto}
 #jump{position:absolute;right:25px;bottom:120px;width:62px;height:62px;border-radius:50%;border:2px solid #fff;background:#222b;color:white;pointer-events:auto}
-#hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:10px;color:#ddd;text-shadow:1px 1px #000;white-space:nowrap}
+#hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:10px;color:#ddd;white-space:nowrap}
 #error{display:none;position:fixed;inset:0;background:#160b0b;color:#ffbaba;padding:25px;z-index:10;white-space:pre-wrap;overflow:auto}
 </style>
 </head>
 <body>
+<div id="game"></div>
 
 <div id="hud">
  <div id="logo">VICE GROVE</div>
@@ -70,74 +72,65 @@ canvas{display:block}
 <div id="error"></div>
 
 <script type="module">
-try {
-const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+const errorBox=document.getElementById("error");
 
+try{
+const THREE=await import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js");
+
+const game=document.getElementById("game");
 const scene=new THREE.Scene();
 const daySky=new THREE.Color(0x9bb7c0);
-const sunsetSky=new THREE.Color(0xe28b65);
 const nightSky=new THREE.Color(0x101a35);
 scene.background=daySky.clone();
-scene.fog=new THREE.Fog(daySky.clone(),100,260);
+scene.fog=new THREE.Fog(0x9bb7c0,90,240);
 
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,450);
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance"});
-renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,1));
-renderer.shadowMap.enabled=false;
+renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.15;
-document.body.appendChild(renderer.domElement);
+renderer.shadowMap.enabled=false;
+game.appendChild(renderer.domElement);
 
-const hemi=new THREE.HemisphereLight(0xd8eaff,0x59604b,2);
+const hemi=new THREE.HemisphereLight(0xd8eaff,0x59604b,1.8);
 scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe2b3,2);
 sun.position.set(-40,80,30);
 scene.add(sun);
-const moon=new THREE.DirectionalLight(0x8ca9ff,0);
+const moon=new THREE.DirectionalLight(0x8ca9ff,.1);
 moon.position.set(30,60,-40);
 scene.add(moon);
 
-const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
-const groundMat=mat(0x66765a);
-const roadMat=mat(0x303437);
-const sidewalkMat=mat(0xaaa99b);
-const whiteMat=mat(0xe4e1ce);
-const greenMat=mat(0x65894b);
-const roofMat=mat(0x66544a);
-const glassMat=new THREE.MeshStandardMaterial({color:0x52717b,roughness:.3,metalness:.1});
-const wheelMat=mat(0x171717);
-const shirtMat=mat(0x16803b);
-const shirtShade=mat(0x07572c);
-const pantsMat=mat(0x244d91);
-const shoeMat=mat(0xe8e5dc);
-const skinMat=mat(0x985e3f);
-const hairMat=mat(0x171411);
-const blackMat=mat(0x202327);
+const material=(color)=>new THREE.MeshStandardMaterial({color,roughness:1});
+const groundMat=material(0x66765a);
+const roadMat=material(0x303437);
+const sidewalkMat=material(0xaaa99b);
+const glassMat=new THREE.MeshStandardMaterial({color:0x52717b,roughness:.3});
+const roofMat=material(0x66544a);
+const greenMat=material(0x65894b);
 
-function box(w,h,d,material,x,y,z,parent=scene){
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),typeof material==="number"?mat(material):material);
+function box(w,h,d,mat,x,y,z,parent=scene){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),typeof mat==="number"?material(mat):mat);
  m.position.set(x,y,z);
  parent.add(m);
  return m;
 }
-function cylinder(rt,rb,h,material,x,y,z,parent=scene,segments=10){
- const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),typeof material==="number"?mat(material):material);
+function cylinder(rt,rb,h,mat,x,y,z,parent=scene){
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,9),typeof mat==="number"?material(mat):mat);
  m.position.set(x,y,z);
  parent.add(m);
  return m;
 }
-function sphere(r,material,x,y,z,parent=scene){
- const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+function sphere(r,mat,x,y,z,parent=scene){
+ const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),mat);
  m.position.set(x,y,z);
  parent.add(m);
  return m;
 }
 function road(x,z,w,d){
  box(w,.12,d,roadMat,x,.02,z);
- box(w,.14,.65,sidewalkMat,x,.1,z-d/2-.45);
- box(w,.14,.65,sidewalkMat,x,.1,z+d/2+.45);
+ box(w,.14,.6,sidewalkMat,x,.1,z-d/2-.4);
+ box(w,.14,.6,sidewalkMat,x,.1,z+d/2+.4);
 }
 
 // Ground and roads
@@ -147,12 +140,17 @@ for(let i=-3;i<=3;i++){
  road(0,i*42,500,9);
 }
 road(0,-24,13,35);
-const curve=new THREE.Mesh(new THREE.TorusGeometry(13,5,5,40,Math.PI),roadMat);
-curve.rotation.x=Math.PI/2;
-curve.position.set(0,.1,-42);
-scene.add(curve);
+
+// Grove Street round end
+const roundRoad=new THREE.Mesh(
+ new THREE.TorusGeometry(13,5,5,40,Math.PI),
+ roadMat
+);
+roundRoad.rotation.x=Math.PI/2;
+roundRoad.position.set(0,.1,-42);
+scene.add(roundRoad);
 cylinder(8,8,.12,greenMat,0,.05,-42);
-cylinder(5.5,5.5,.15,mat(0x7d9160),0,.12,-42);
+cylinder(5.5,5.5,.15,0x7d9160,0,.12,-42);
 
 // Houses
 function makeHouse(x,z,color,rotation=0,green=false){
@@ -160,21 +158,18 @@ function makeHouse(x,z,color,rotation=0,green=false){
  g.position.set(x,0,z);
  g.rotation.y=rotation;
  scene.add(g);
- const wall=green?greenMat:mat(color);
- const doorMat=mat(0x513a2b);
- const trim=mat(0xe4d9c1);
+ const wall=green?greenMat:material(color);
+ const door=material(0x513a2b);
+ const trim=material(0xe4d9c1);
 
  box(10,4.2,8,wall,0,2.1,0,g);
  box(10.5,.35,8.5,roofMat,0,4.35,0,g);
+ const a=box(5.5,.25,9,roofMat,-2.5,4.65,0,g);
+ a.rotation.z=-.12;
+ const b=box(5.5,.25,9,roofMat,2.5,4.65,0,g);
+ b.rotation.z=.12;
 
- const roofLeft=box(5.5,.25,9,roofMat,-2.5,4.65,0,g);
- roofLeft.rotation.z=-.12;
- const roofRight=box(5.5,.25,9,roofMat,2.5,4.65,0,g);
- roofRight.rotation.z=.12;
-
- box(2.1,2.5,.18,doorMat,0,1.25,4.08,g);
- box(.12,2.55,.2,trim,-1.12,1.27,4.1,g);
- box(.12,2.55,.2,trim,1.12,1.27,4.1,g);
+ box(2.1,2.5,.18,door,0,1.25,4.08,g);
  box(2.6,.18,1.5,trim,0,.18,4.65,g);
 
  for(const wx of [-3,3]){
@@ -183,8 +178,7 @@ function makeHouse(x,z,color,rotation=0,green=false){
   box(.08,1.45,.08,trim,wx,2.45,4.28,g);
   box(1.8,.08,.08,trim,wx,2.45,4.28,g);
  }
- box(10.2,.3,8.2,mat(0x77746b),0,.15,0,g);
- return g;
+ box(10.2,.3,8.2,0x77746b,0,.15,0,g);
 }
 
 makeHouse(0,-10,0x71834d,0,true);
@@ -198,21 +192,21 @@ makeHouse(30,-75,0xc0b39b,-Math.PI/2);
 
 // Distant buildings
 const buildingColors=[0x8e8b7b,0x9b927e,0x777e79,0xa99b86];
-for(let i=0;i<42;i++){
+for(let i=0;i<32;i++){
  const x=(Math.random()-.5)*230;
  const z=(Math.random()-.5)*230;
  if(Math.abs(x)<40&&z<-5&&z>-80)continue;
- const h=8+Math.random()*18;
+ const h=8+Math.random()*14;
  const w=9+Math.random()*10;
- const depth=9+Math.random()*9;
- const b=new THREE.Group();
- b.position.set(x,0,z);
- scene.add(b);
- box(w,h,depth,mat(buildingColors[i%buildingColors.length]),0,h/2,0,b);
- box(w+.3,.35,depth+.3,mat(0x55534e),0,h+.1,0,b);
- for(let y=2;y<h-1;y+=3.5){
+ const d=9+Math.random()*9;
+ const g=new THREE.Group();
+ g.position.set(x,0,z);
+ scene.add(g);
+ box(w,h,d,buildingColors[i%4],0,h/2,0,g);
+ box(w+.3,.35,d+.3,0x55534e,0,h+.1,0,g);
+ for(let y=2;y<h-1;y+=4){
   for(let wx=-w/2+2;wx<w/2-1;wx+=3){
-   box(1.2,1.5,.08,glassMat,wx,y,depth/2+.05,b);
+   box(1.2,1.5,.08,glassMat,wx,y,d/2+.05,g);
   }
  }
 }
@@ -220,66 +214,54 @@ for(let i=0;i<42;i++){
 // Trees
 function tree(x,z,s=1){
  cylinder(.35*s,.5*s,3*s,0x624a32,x,1.5*s,z);
- const crown=new THREE.Mesh(new THREE.SphereGeometry(2.1*s,7,6),mat(0x3e693c));
+ const crown=new THREE.Mesh(new THREE.SphereGeometry(2*s,7,6),material(0x3e693c));
  crown.position.set(x,4*s,z);
  scene.add(crown);
 }
-for(let i=0;i<30;i++){
+for(let i=0;i<24;i++){
  tree(-25+Math.random()*50,-5-Math.random()*65,.7+Math.random()*.6);
 }
 
 // Street lights
-const bulbMat=new THREE.MeshStandardMaterial({
- color:0xffe6a1,
- emissive:0xffc45c,
- emissiveIntensity:0
+const lampMaterial=new THREE.MeshStandardMaterial({
+ color:0xffe6a1,emissive:0xffc45c,emissiveIntensity:0
 });
-const streetLights=[];
-
-function makeStreetLight(x,z){
- const poleMat=mat(0x303333);
- cylinder(.12,.16,6,poleMat,x,3,z);
- box(2,.12,.25,poleMat,x+(x<0?1:-1),6,z);
-
+const lamps=[];
+function makeLamp(x,z){
+ cylinder(.12,.16,6,0x303333,x,3,z);
+ box(2,.12,.25,0x303333,x+(x<0?1:-1),6,z);
  const lx=x+(x<0?1.8:-1.8);
- const bulb=box(.6,.15,.45,bulbMat,lx,5.9,z);
-
- // Keep only a small number of light sources for mobile performance
- const glow=new THREE.PointLight(0xffd38a,0,12,2);
- glow.position.set(lx,5.5,z);
- scene.add(glow);
-
- streetLights.push({bulb,glow});
+ box(.6,.15,.45,lampMaterial,lx,5.9,z);
+ const light=new THREE.PointLight(0xffd38a,0,12,2);
+ light.position.set(lx,5.5,z);
+ scene.add(light);
+ lamps.push(light);
 }
-
-// Along Grove Street and the nearby main road
-for(let z=-5;z>=-145;z-=18){
- makeStreetLight(-9,z);
- makeStreetLight(9,z);
-}
-for(let x=-90;x<=90;x+=30){
- makeStreetLight(x,-4);
+for(let z=-5;z>=-145;z-=25){
+ makeLamp(-9,z);
+ makeLamp(9,z);
 }
 
 // Railway bridge
 box(75,1.2,7,0x55585a,0,9,-79);
-for(let x=-35;x<=35;x+=10){
- box(1.2,9,1.2,0x55585a,x,4.5,-79);
-}
+for(let x=-35;x<=35;x+=10)box(1.2,9,1.2,0x55585a,x,4.5,-79);
 box(75,.5,1,0x333638,0,9.8,-75.5);
 box(75,.5,1,0x333638,0,9.8,-82.5);
 
 // Road markings
-for(let z=-10;z>-220;z-=12)box(.18,.03,5,whiteMat,0,.1,z);
-for(let x=-220;x<220;x+=12)box(5,.03,.18,whiteMat,x,.1,0);
+for(let z=-10;z>-220;z-=12)box(.18,.03,5,0xe4e1ce,0,.1,z);
+for(let x=-220;x<220;x+=12)box(5,.03,.18,0xe4e1ce,x,.1,0);
 
 // Cars
+const wheelMat=material(0x171717);
+const cars=[];
 function makeCar(x,z,color=0x9b2525){
  const g=new THREE.Group();
+ g.position.set(x,0,z);
  scene.add(g);
- box(3.2,.9,5,mat(color),0,.9,0,g);
+ box(3.2,.9,5,material(color),0,.9,0,g);
  box(2.5,1.15,2.5,glassMat,0,1.85,-.15,g);
- box(2.7,.15,1.8,mat(0x292d2e),0,1.3,0,g);
+ box(2.7,.15,1.8,0x292d2e,0,1.3,0,g);
  for(const sx of [-1,1]){
   for(const sz of [-1.6,1.6]){
    const w=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,.35,10),wheelMat);
@@ -290,16 +272,15 @@ function makeCar(x,z,color=0x9b2525){
  }
  box(.8,.25,.12,0xffe8ad,-.9,.95,2.52,g);
  box(.8,.25,.12,0xffe8ad,.9,.95,2.52,g);
+ cars.push(g);
  return g;
 }
-const cars=[
- makeCar(5,-23,0x9c2525),
- makeCar(-8,-44,0x426b91),
- makeCar(18,-12,0xc6a44c),
- makeCar(-24,4,0x9c9b8a),
- makeCar(28,-61,0x4b7650),
- makeCar(-15,-72,0x292d35)
-];
+makeCar(5,-23,0x9c2525);
+makeCar(-8,-44,0x426b91);
+makeCar(18,-12,0xc6a44c);
+makeCar(-24,4,0x9c9b8a);
+makeCar(28,-61,0x4b7650);
+makeCar(-15,-72,0x292d35);
 
 // Player
 const player=new THREE.Group();
@@ -307,15 +288,19 @@ scene.add(player);
 const hips=new THREE.Group();
 hips.position.y=.95;
 player.add(hips);
-box(.66,.34,.36,pantsMat,0,-.02,0,hips);
+const pantsMat=material(0x244d91);
+const shirtMat=material(0x16803b);
+const skinMat=material(0x985e3f);
+const hairMat=material(0x171411);
+const shoeMat=material(0xe8e5dc);
+const blackMat=material(0x202327);
 
+box(.66,.34,.36,pantsMat,0,-.02,0,hips);
 const torso=new THREE.Group();
 torso.position.y=.22;
 hips.add(torso);
 box(.78,.88,.43,shirtMat,0,.48,0,torso);
-box(.82,.18,.45,shirtShade,0,.12,0,torso);
-sphere(.17,shirtMat,-.39,.76,0,torso);
-sphere(.17,shirtMat,.39,.76,0,torso);
+box(.82,.18,.45,0x07572c,0,.12,0,torso);
 cylinder(.13,.14,.2,skinMat,0,1.02,0,torso);
 
 const head=new THREE.Group();
@@ -324,42 +309,41 @@ torso.add(head);
 sphere(.31,skinMat,0,0,0,head);
 sphere(.32,hairMat,0,.17,-.025,head);
 box(.57,.13,.43,hairMat,0,.21,0,head);
-box(.48,.08,.12,hairMat,0,.27,.12,head);
 sphere(.035,blackMat,-.105,.025,.285,head);
 sphere(.035,blackMat,.105,.025,.285,head);
-box(.12,.035,.025,blackMat,0,-.105,.3,head);
 
 function makeArm(x){
- const pivot=new THREE.Group();
- pivot.position.set(x,.82,0);
- torso.add(pivot);
- sphere(.18,shirtMat,0,0,0,pivot);
- cylinder(.145,.12,.48,shirtMat,0,-.29,0,pivot);
- sphere(.125,skinMat,0,-.58,0,pivot);
- return pivot;
+ const p=new THREE.Group();
+ p.position.set(x,.82,0);
+ torso.add(p);
+ sphere(.18,shirtMat,0,0,0,p);
+ cylinder(.145,.12,.48,shirtMat,0,-.29,0,p);
+ sphere(.125,skinMat,0,-.58,0,p);
+ return p;
 }
 const leftArm=makeArm(-.48);
 const rightArm=makeArm(.48);
 
 function makeLeg(x){
- const pivot=new THREE.Group();
- pivot.position.set(x,-.12,0);
- hips.add(pivot);
- cylinder(.16,.135,.66,pantsMat,0,-.35,0,pivot);
- sphere(.145,pantsMat,0,-.68,0,pivot);
- box(.31,.17,.48,shoeMat,0,-.79,.1,pivot);
- box(.32,.055,.49,mat(0x333333),0,-.89,.1,pivot);
- return pivot;
+ const p=new THREE.Group();
+ p.position.set(x,-.12,0);
+ hips.add(p);
+ cylinder(.16,.135,.66,pantsMat,0,-.35,0,p);
+ sphere(.145,pantsMat,0,-.68,0,p);
+ box(.31,.17,.48,shoeMat,0,-.79,.1,p);
+ box(.32,.055,.49,0x333333,0,-.89,.1,p);
+ return p;
 }
 const leftLeg=makeLeg(-.22);
 const rightLeg=makeLeg(.22);
 player.position.set(0,0,8);
 
-// Controls
+// Game state
 const keys={up:false,down:false,left:false,right:false};
 let joystick={x:0,y:0};
 let inCar=false,currentCar=null,speed=0,yaw=0;
-let animTime=0,jumpVelocity=0,jumping=false,mission=0;
+let animTime=0,jumpVelocity=0,jumping=false;
+let gameTime=8/24;
 
 const joystickEl=document.getElementById("joystick");
 const stick=document.getElementById("stick");
@@ -376,8 +360,7 @@ joystickEl.addEventListener("pointermove",e=>{
 });
 function resetJoy(){
  joyPointer=null;
- joystick.x=0;
- joystick.y=0;
+ joystick.x=0;joystick.y=0;
  stick.style.left="39px";
  stick.style.top="39px";
 }
@@ -389,10 +372,7 @@ function updateJoy(e){
  let dx=e.clientX-(r.left+r.width/2);
  let dy=e.clientY-(r.top+r.height/2);
  const len=Math.hypot(dx,dy),max=43;
- if(len>max){
-  dx=dx/len*max;
-  dy=dy/len*max;
- }
+ if(len>max){dx=dx/len*max;dy=dy/len*max;}
  joystick.x=dx/max;
  joystick.y=dy/max;
  stick.style.left=(39+dx)+"px";
@@ -417,20 +397,14 @@ bindHold("left","left");
 bindHold("right","right");
 
 document.getElementById("jump").addEventListener("pointerdown",()=>{
- if(!inCar&&!jumping){
-  jumpVelocity=7;
-  jumping=true;
- }
+ if(!inCar&&!jumping){jumpVelocity=7;jumping=true;}
 });
 
 function nearestCar(){
  let best=null,dist=5;
  for(const c of cars){
   const d=player.position.distanceTo(c.position);
-  if(d<dist){
-   dist=d;
-   best=c;
-  }
+  if(d<dist){dist=d;best=c;}
  }
  return best;
 }
@@ -449,7 +423,6 @@ function enterExit(){
   document.getElementById("enter").textContent="EXIT";
   document.getElementById("hint").textContent="မြှားခလုတ်များဖြင့် ကားမောင်းပါ";
   document.getElementById("mission").innerHTML="မစ်ရှင် ၀၁<br>မြို့ပတ်လည်ကို လှည့်လည်မောင်းနှင်ပါ။";
-  mission=2;
  }else{
   inCar=false;
   player.visible=true;
@@ -473,10 +446,7 @@ window.addEventListener("keydown",e=>{
  if(e.key==="a"||e.key==="ArrowLeft")keys.left=true;
  if(e.key==="d"||e.key==="ArrowRight")keys.right=true;
  if(e.key==="e")enterExit();
- if(e.key===" "&&!inCar&&!jumping){
-  jumpVelocity=7;
-  jumping=true;
- }
+ if(e.key===" "&&!inCar&&!jumping){jumpVelocity=7;jumping=true;}
 });
 window.addEventListener("keyup",e=>{
  if(["w","ArrowUp"].includes(e.key))keys.up=false;
@@ -489,8 +459,7 @@ window.addEventListener("keyup",e=>{
 let dragging=false,lastX=0;
 renderer.domElement.addEventListener("pointerdown",e=>{
  if(e.clientY>innerHeight-160)return;
- dragging=true;
- lastX=e.clientX;
+ dragging=true;lastX=e.clientX;
 });
 window.addEventListener("pointerup",()=>dragging=false);
 window.addEventListener("pointermove",e=>{
@@ -500,155 +469,130 @@ window.addEventListener("pointermove",e=>{
  }
 });
 
-// Moving Minimap
+// Minimap
 const mapCanvas=document.getElementById("mapCanvas");
 const mctx=mapCanvas.getContext("2d");
-const mapScale=1.35;
-
 function drawMap(){
  const p=inCar&&currentCar?currentCar.position:player.position;
- const center=80;
-
- function mapX(x){return center+(x-p.x)*mapScale}
- function mapY(z){return center+(z-p.z)*mapScale}
-
+ const center=80,scale=1.35;
+ const mx=x=>center+(x-p.x)*scale;
+ const my=z=>center+(z-p.z)*scale;
  mctx.clearRect(0,0,160,160);
  mctx.fillStyle="#253326";
  mctx.fillRect(0,0,160,160);
-
- // Grid roads follow player position
  mctx.strokeStyle="#85877e";
  mctx.lineWidth=7;
-
  for(let i=-6;i<=6;i++){
-  const roadPos=i*42;
-
-  mctx.beginPath();
-  mctx.moveTo(mapX(roadPos),mapY(-260));
-  mctx.lineTo(mapX(roadPos),mapY(260));
-  mctx.stroke();
-
-  mctx.beginPath();
-  mctx.moveTo(mapX(-260),mapY(roadPos));
-  mctx.lineTo(mapX(260),mapY(roadPos));
-  mctx.stroke();
+  mctx.beginPath();mctx.moveTo(mx(i*42),my(-260));mctx.lineTo(mx(i*42),my(260));mctx.stroke();
+  mctx.beginPath();mctx.moveTo(mx(-260),my(i*42));mctx.lineTo(mx(260),my(i*42));mctx.stroke();
  }
-
- // Grove Street roundabout
  mctx.fillStyle="#87956a";
- mctx.beginPath();
- mctx.arc(mapX(0),mapY(-42),9,0,Math.PI*2);
- mctx.fill();
-
- // House blocks
- mctx.fillStyle="#566c48";
- const houses=[
-  [0,-10],[-17,-34],[17,-34],[0,-57],
-  [-30,12],[30,12],[-30,-75],[30,-75]
- ];
- for(const h of houses){
-  const x=mapX(h[0]),y=mapY(h[1]);
-  if(x>-15&&x<175&&y>-15&&y<175){
-   mctx.fillRect(x-5,y-5,10,10);
-  }
- }
-
- // Cars appear on the moving map
+ mctx.beginPath();mctx.arc(mx(0),my(-42),9,0,Math.PI*2);mctx.fill();
+ mctx.fillStyle="#e8b34b";
  for(const c of cars){
-  const x=mapX(c.position.x);
-  const y=mapY(c.position.z);
-  if(x>0&&x<160&&y>0&&y<160){
-   mctx.fillStyle="#e8b34b";
-   mctx.fillRect(x-3,y-3,6,6);
-  }
+  const x=mx(c.position.x),y=my(c.position.z);
+  if(x>0&&x<160&&y>0&&y<160)mctx.fillRect(x-3,y-3,6,6);
  }
-
- // Player stays in the center
- mctx.fillStyle="#ffffff";
- mctx.beginPath();
- mctx.arc(center,center,5,0,Math.PI*2);
- mctx.fill();
- mctx.strokeStyle="#a8e77c";
- mctx.lineWidth=2;
- mctx.stroke();
+ mctx.fillStyle="#fff";
+ mctx.beginPath();mctx.arc(center,center,5,0,Math.PI*2);mctx.fill();
+ mctx.strokeStyle="#a8e77c";mctx.lineWidth=2;mctx.stroke();
 }
 
-// Day and Night
-const DAY_LENGTH=240;
-let gameTime=8/24;
+// Day and night
 const clockLabel=document.getElementById("clock");
 const weatherLabel=document.getElementById("weatherLabel");
-
 function updateDayNight(dt){
- gameTime=(gameTime+dt/DAY_LENGTH)%1;
-
+ gameTime=(gameTime+dt/240)%1;
  const hour=gameTime*24;
- const minute=Math.floor((gameTime*1440)%60);
+ const minute=Math.floor(gameTime*1440%60);
  const h24=Math.floor(hour);
- const isPM=h24>=12;
  const h12=(h24%12)||12;
-
- clockLabel.textContent=
-  String(h12).padStart(2,"0")+":"+
-  String(minute).padStart(2,"0")+" "+
-  (isPM?"PM":"AM");
+ clockLabel.textContent=String(h12).padStart(2,"0")+":"+String(minute).padStart(2,"0")+" "+(h24>=12?"PM":"AM");
 
  const daylight=Math.max(0,Math.sin((gameTime-.25)*Math.PI*2));
  const sunPower=Math.pow(daylight,.65);
-
- let skyColor;
+ const nightAmount=1-sunPower;
+ let sky;
  if(hour>=5&&hour<8){
-  const t=(hour-5)/3;
-  skyColor=nightSky.clone().lerp(sunsetSky,t).lerp(daySky,Math.max(0,(t-.45)/.55));
+  sky=nightSky.clone().lerp(new THREE.Color(0xe28b65),(hour-5)/3).lerp(daySky,Math.max(0,(hour-6.4)/1.6));
  }else if(hour>=16&&hour<20){
-  const t=(hour-16)/4;
-  skyColor=daySky.clone().lerp(sunsetSky,t).lerp(nightSky,Math.max(0,(t-.55)/.45));
- }else if(hour>=8&&hour<16){
-  skyColor=daySky.clone();
+  sky=daySky.clone().lerp(new THREE.Color(0xe28b65),(hour-16)/4).lerp(nightSky,Math.max(0,(hour-18.2)/1.8));
  }else{
-  skyColor=nightSky.clone();
+  sky=hour>=8&&hour<16?daySky.clone():nightSky.clone();
  }
-
- scene.background.copy(skyColor);
- scene.fog.color.copy(skyColor);
-
+ scene.background.copy(sky);
+ scene.fog.color.copy(sky);
  hemi.intensity=.22+sunPower*1.85;
  sun.intensity=.04+sunPower*2.15;
- moon.intensity=.12+(1-sunPower)*.48;
-
- if(hour>=16&&hour<20){
-  sun.color.set(0xffa36b);
- }else if(hour>=5&&hour<8){
-  sun.color.set(0xffc18a);
- }else{
-  sun.color.set(0xffe2b3);
- }
-
- sun.position.set(
-  Math.cos(gameTime*Math.PI*2)*80,
-  10+daylight*100,
-  Math.sin(gameTime*Math.PI*2)*60
- );
-
- // Lamps illuminate after dark
- const nightAmount=1-sunPower;
- bulbMat.emissiveIntensity=nightAmount*2.2;
- bulbMat.color.setHex(nightAmount>.4?0xffe6a1:0x777777);
-
- for(const lamp of streetLights){
-  lamp.glow.intensity=nightAmount*1.8;
- }
-
- renderer.toneMappingExposure=.85+sunPower*.35;
+ moon.intensity=.12+nightAmount*.48;
+ sun.position.set(Math.cos(gameTime*Math.PI*2)*80,10+daylight*100,Math.sin(gameTime*Math.PI*2)*60);
+ lampMaterial.emissiveIntensity=nightAmount*2;
+ for(const l of lamps)l.intensity=nightAmount*1.5;
  weatherLabel.textContent=nightAmount>.65?"NIGHT SKY":"CLEAR SKY";
 }
 
 // Main game loop
 const clock=new THREE.Clock();
+const forward=new THREE.Vector3();
+const side=new THREE.Vector3();
+const direction=new THREE.Vector3();
+const cameraTarget=new THREE.Vector3();
 
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  animTime+=dt*8;
 
- upda
+ updateDayNight(dt);
+
+ if(!inCar){
+  forward.set(-Math.sin(yaw),0,-Math.cos(yaw));
+  side.set(Math.cos(yaw),0,-Math.sin(yaw));
+  direction.set(0,0,0);
+  direction.addScaledVector(forward,-joystick.y);
+  direction.addScaledVector(side,joystick.x);
+  if(keys.up)direction.add(forward);
+  if(keys.down)direction.sub(forward);
+  if(keys.left)direction.sub(side);
+  if(keys.right)direction.add(side);
+
+  if(direction.lengthSq()>0){
+   direction.normalize();
+   player.position.addScaledVector(direction,dt*6);
+   player.rotation.y=Math.atan2(direction.x,direction.z);
+   leftLeg.rotation.x=Math.sin(animTime)*.65;
+   rightLeg.rotation.x=-Math.sin(animTime)*.65;
+   leftArm.rotation.x=-Math.sin(animTime)*.45;
+   rightArm.rotation.x=Math.sin(animTime)*.45;
+  }else{
+   leftLeg.rotation.x*=.8;
+   rightLeg.rotation.x*=.8;
+   leftArm.rotation.x*=.8;
+   rightArm.rotation.x*=.8;
+  }
+
+  if(jumping||player.position.y>0){
+   player.position.y+=jumpVelocity*dt;
+   jumpVelocity-=18*dt;
+   if(player.position.y<=0){
+    player.position.y=0;jumpVelocity=0;jumping=false;
+   }
+  }
+
+  speed=direction.lengthSq()>0?6:0;
+ }else if(currentCar){
+  const accelerating=keys.up||keys.down;
+  if(keys.up)speed=Math.min(speed+dt*13,22);
+  else if(keys.down)speed=Math.max(speed-dt*18,-8);
+  else speed*=.97;
+
+  if(keys.left)currentCar.rotation.y+=dt*(speed>=0?1:-1)*1.8;
+  if(keys.right)currentCar.rotation.y-=dt*(speed>=0?1:-1)*1.8;
+
+  const carForward=new THREE.Vector3(
+   -Math.sin(currentCar.rotation.y),0,-Math.cos(currentCar.rotation.y)
+  );
+  currentCar.position.addScaledVector(carForward,speed*dt);
+ }
+
+ const target=inCar&&currentCar?currentCar.pos
