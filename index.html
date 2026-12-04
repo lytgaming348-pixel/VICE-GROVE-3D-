@@ -470,5 +470,103 @@ function frame() {
       c.speed = Math.min(c.speed + accelRate * dt, maxForward);
     } else if (keys.back) {
       if (c.speed > 1.5) braking = true;
-      c.speed = Math.max(c.speed - 45 * dt,
-  
+      c.speed = Math.max(c.speed - 45 * dt, -11);
+    } else {
+      c.speed *= Math.pow(0.985, dt * 60);
+      if (Math.abs(c.speed) < 0.08) c.speed = 0;
+    }
+
+    if (isDrifting) {
+      c.speed *= Math.pow(0.992, dt * 60);
+    }
+
+    const reverseSign = c.speed < -0.1 ? -1 : 1;
+    const speedFactor = Math.min(1, Math.abs(c.speed) / 4);
+    const turnMult = isDrifting ? 1.28 : 1.0;
+    c.heading += steer * dt * (1.12 + Math.abs(c.speed) * 0.032) * turnMult * reverseSign * (0.35 + 0.65 * speedFactor);
+
+    const fwdX = Math.sin(c.heading);
+    const fwdZ = Math.cos(c.heading);
+    const desiredVx = fwdX * c.speed;
+    const desiredVz = fwdZ * c.speed;
+
+    // Lower lateral grip during drift for sliding feel
+    const grip = isDrifting ? 3.8 : 9.5;
+    const blend = 1 - Math.exp(-grip * dt);
+    c.vx += (desiredVx - c.vx) * blend;
+    c.vz += (desiredVz - c.vz) * blend;
+
+    c.mesh.position.x += c.vx * dt;
+    c.mesh.position.z += c.vz * dt;
+    c.mesh.rotation.y = c.heading;
+
+    // Brake light intensity
+    const brakeGlow = braking || (keys.back && c.speed <= 1.5);
+    c.tailMat.emissiveIntensity = brakeGlow ? 2.4 : 0.4;
+    c.tailMat.color.setHex(brakeGlow ? 0xff4d6d : 0xff2748);
+
+    // Building collision for active car
+    for (const b of buildingColliders) {
+      const col = resolveCircleBox(c.mesh.position, c.radius, b);
+      if (col.hit) {
+        c.speed *= 0.55;
+        c.vx *= 0.45;
+        c.vz *= 0.45;
+      }
+    }
+
+    // Car-to-car collision
+    for (let i = 0; i < cars.length; i++) {
+      if (i === activeCarIndex) continue;
+      const other = cars[i];
+      const col = resolveCircleCircle(c.mesh.position, c.radius, other.mesh.position, other.radius, 0.75, 0.25);
+      if (col.hit) {
+        other.vx += col.nx * Math.abs(c.speed) * 0.35;
+        other.vz += col.nz * Math.abs(c.speed) * 0.35;
+        c.speed *= 0.6;
+        c.vx *= 0.5;
+        c.vz *= 0.5;
+      }
+    }
+
+    modeMarker.position.set(c.mesh.position.x, 0.04, c.mesh.position.z);
+    modeMarker.rotation.y = c.heading;
+
+    if (!draggingScreen) {
+      camYawOffset *= Math.pow(0.94, dt * 60);
+    }
+
+    const kmh = Math.round(Math.hypot(c.vx, c.vz) * 3.6);
+    speedEl.textContent = boosting ? kmh + ' KM/H · BOOST' : isDrifting ? kmh + ' KM/H · DRIFT' : kmh + ' KM/H';
+  } else {
+    const moveInput = (keys.forward ? 1 : 0) - (keys.back ? 1 : 0);
+    const turnInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+
+    playerHeading += turnInput * dt * 2.65;
+    const targetSpeed = moveInput * 6.0;
+    walkSpeedSmooth += (targetSpeed - walkSpeedSmooth) * (1 - Math.exp(-14 * dt));
+
+    player.position.x += Math.sin(playerHeading) * walkSpeedSmooth * dt;
+    player.position.z += Math.cos(playerHeading) * walkSpeedSmooth * dt;
+    player.rotation.y = playerHeading;
+
+    // Player building collision
+    for (const b of buildingColliders) {
+      resolveCircleBox(player.position, 0.55, b);
+    }
+
+    // Player vs cars collision
+    for (let i = 0; i < cars.length; i++) {
+      resolveCircleCircle(player.position, 0.55, cars[i].mesh.position, cars[i].radius, 1, 0);
+    }
+
+    const movingMag = Math.abs(walkSpeedSmooth) / 6.0;
+    if (movingMag > 0.03) {
+      walkCycle += dt * (7.2 + movingMag * 6.8);
+      const strideDir = walkSpeedSmooth >= 0 ? 1 : -1;
+      const swing = Math.sin(walkCycle) * 0.74 * movingMag * strideDir;
+      leftLeg.rotation.x = swing;
+      rightLeg.rotation.x = -swing;
+      leftArm.rotation.x = -swing * 0.88;
+      rightArm.rotation.x = swing * 0.88;
+      to
